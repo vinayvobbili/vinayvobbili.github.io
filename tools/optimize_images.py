@@ -12,6 +12,7 @@
     python tools/optimize_images.py            # squeeze new heroes, rebuild thumbnails and the avatar
     python tools/optimize_images.py --check    # change nothing; exit 1 if anything is over budget
     python tools/optimize_images.py --video-thumb SRC.png NAME   # make assets/img/posts/NAME-video-thumb.webp
+    python tools/optimize_images.py --screenshot SRC.png NAME    # make assets/img/posts/NAME-shot.webp (1600 px)
 
 Run it after hero_scenes.py makes a new or changed hero. Needs pngquant and cwebp
 (`brew install pngquant webp`) and Pillow.
@@ -39,6 +40,8 @@ AVATAR_SIZE = 224
 AVATAR_BUDGET = 15_000
 VIDEO_THUMB_WIDTH = 960  # the click-to-play facade (_includes/youtube-facade.html) fills the post column, 16:9
 VIDEO_THUMB_BUDGET = 60_000
+SHOT_WIDTH = 1600        # an app screenshot in the post column (about 800 px wide), 2x
+SHOT_BUDGET = 150_000
 
 
 def is_palette_png(path: Path) -> bool:
@@ -92,6 +95,14 @@ def video_thumbs() -> list[Path]:
     return sorted(POSTS_IMG.glob("*-video-thumb.webp"))
 
 
+def shot_path(name: str) -> Path:
+    return POSTS_IMG / f"{name}-shot.webp"
+
+
+def shots() -> list[Path]:
+    return sorted(POSTS_IMG.glob("*-shot.webp"))
+
+
 def post_heroes() -> list[Path]:
     """The hero PNG each post names as its image."""
     found = []
@@ -124,6 +135,9 @@ def problems() -> list[str]:
     for thumb in video_thumbs():
         if thumb.stat().st_size > VIDEO_THUMB_BUDGET:
             out.append(f"{thumb.name} is {thumb.stat().st_size // 1000} KB (budget {VIDEO_THUMB_BUDGET // 1000})")
+    for shot in shots():
+        if shot.stat().st_size > SHOT_BUDGET:
+            out.append(f"{shot.name} is {shot.stat().st_size // 1000} KB (budget {SHOT_BUDGET // 1000})")
     if not AVATAR_WEBP.is_file():
         out.append(f"{AVATAR_WEBP.name} is missing")
     elif AVATAR_WEBP.stat().st_size > AVATAR_BUDGET:
@@ -136,7 +150,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="change nothing; exit 1 if anything is over budget")
     ap.add_argument("--video-thumb", nargs=2, metavar=("SRC", "NAME"),
                     help="make assets/img/posts/NAME-video-thumb.webp (960 px wide) from a 16:9 image")
+    ap.add_argument("--screenshot", nargs=2, metavar=("SRC", "NAME"),
+                    help=f"make assets/img/posts/NAME-shot.webp ({SHOT_WIDTH} px wide) from an app screenshot")
     args = ap.parse_args(argv)
+
+    if args.screenshot:
+        if not shutil.which("cwebp"):
+            sys.exit("cwebp not found: brew install webp")
+        out = shot_path(args.screenshot[1])
+        make_webp(Path(args.screenshot[0]), out, SHOT_WIDTH)
+        print(f"{out.name}: {out.stat().st_size // 1000} KB")
+        return 1 if out.stat().st_size > SHOT_BUDGET else 0
 
     if args.video_thumb:
         if not shutil.which("cwebp"):

@@ -6,6 +6,8 @@
   repo: https://github.com/vinayvobbili/jobwatch
   pypi: https://pypi.org/project/jobwatch/
   posts:
+    - label: Introduction
+      url: /posts/meet-jobwatch/
     - label: Source rules
       url: /posts/jobwatch-source-rules/
     - label: Local fit scoring

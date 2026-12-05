@@ -498,6 +498,26 @@ def source_rules(ctx) -> str:
     return "".join(o)
 
 
+# --------------------------------------------------------------------------- jobwatch introduction
+
+def jobwatch_intro(ctx) -> str:
+    """The daily loop: the boards you pick, new matches ranked, a quick call on each, and you apply while it tracks."""
+    steps = (("teal", "search", "Watches your boards", "the companies you pick"),
+             ("indigo", "list", "Ranks what's new", "best fit first"),
+             ("violet", "bolt", "You make the call", "Q queues, S skips"),
+             ("orange", "user", "You apply, it tracks", "stages, follow-ups, prep"))
+    o = []
+    for i, (grad, ico, title, sub) in enumerate(steps):
+        x = i * 285
+        o.append(node(x, 10, 245, 170, grad, ico, title, sub, tsize=19, ssize=14))
+        if i < 3:
+            o.append(arrow(f"M{x + 249} 95 L{x + 281} 95"))
+    o += [pill(0, 222, 340, "Runs on your computer", ico="laptop", size=16),
+          pill(380, 222, 340, "Never applies for you", ico="check", ico_color="#15803d", size=16),
+          pill(760, 222, 340, "Free, MIT licensed", ico="box", ico_color="#ea580c", size=16)]
+    return "".join(o)
+
+
 # --------------------------------------------------------------------------- slidecast
 
 def slidecast(ctx) -> str:
