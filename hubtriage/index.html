@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// Theme before first paint: System (default), Light or Dark, remembered in this browser.
+(function(){
+  var d=document.documentElement, pref='system';
+  d.classList.add('js');
+  try{ pref=localStorage.getItem('hubtriage-theme')||'system'; }catch(e){}
+  var dark = pref==='dark' || (pref==='system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  d.setAttribute('data-theme', dark?'dark':'light'); d.setAttribute('data-pref', pref);
+})();
+</script>
+<title>hubtriage — an AWS triage agent that can only say what the AWS APIs said</title>
+<meta name="description" content="Play the model: pick a verdict and the claims to make, and watch hubtriage's gate admit or refuse each one against recorded AWS answers. Then try to dismiss an attack with nothing but true claims.">
+<meta property="og:title" content="hubtriage — every claim true, still the wrong call">
+<meta property="og:description" content="An AWS Security Hub triage agent whose claims are checked against what AWS returned, that IAM won't let close a finding. Play the model on recorded cases.">
+<meta property="og:image" content="https://vinayvobbili.github.io/assets/img/posts/true-claims-wrong-call-hero.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A GuardDuty finding about a backup role that replaced its bucket's policy; both of the model's claims pass the gate, yet its benign verdict goes to a person, and IAM keeps the agent from closing the finding">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://vinayvobbili.github.io/assets/img/posts/true-claims-wrong-call-hero.png">
+<!-- Self-hosted fonts (Space Grotesk + JetBrains Mono); no Google Fonts CDN. -->
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<style>
+:root{
+  /* harbor family (matches the post's accent): deep teal -> cyan -> AWS-ish orange */
+  --teal:#0f4c5c; --cyan:#0e7490; --orange:#ea580c; --sky:#0891b2;
+  --grad:linear-gradient(135deg,#0f4c5c 0%,#0e7490 52%,#ea580c 100%);
+  --grad-cool:linear-gradient(135deg,#0f4c5c 0%,#0891b2 100%);
+  --grad-soft:linear-gradient(135deg,#0e749014 0%,#ea580c14 100%);
+  --display:'Space Grotesk',system-ui,sans-serif;
+  --body:'Space Grotesk',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;
+}
+html[data-theme="light"]{
+  --bg:#f8f5ec; --surface:#fffdf8; --surface2:#f4efe2; --line:#e6dfcd; --line2:#d6cbb2;
+  --ink:#15212c; --muted:#55616f; --muted2:#7d7a6c;
+  --ok:#0d7a4c; --ok-bg:#dcf3e6; --ok-line:#a6d8bd;
+  --no:#b0203f; --no-bg:#fbe1e7; --no-line:#eec3cd;
+  --warn:#9a5b00; --warn-bg:#fdf0d6; --warn-line:#ecd29b;
+  --accent:#0e6577; --chip:#ffffff;
+  --rec-bg:#0f1d2c; --rec-line:#20354a; --rec-ink:#dbe7f3; --rec-dim:#7f95ad;
+  --nav:rgba(248,245,236,.84);
+  --shadow:0 10px 30px -16px rgba(15,76,92,.32);
+  --track:#e8e1d0;
+}
+html[data-theme="dark"]{
+  --bg:#0a121e; --surface:#101b2a; --surface2:#0d1724; --line:#1e2c40; --line2:#2a3b52;
+  --ink:#e5edf6; --muted:#a2b0c0; --muted2:#7d8ca0;
+  --ok:#4ade80; --ok-bg:#0f2e22; --ok-line:#1f5c40;
+  --no:#fb7185; --no-bg:#3a1420; --no-line:#6b2436;
+  --warn:#fbbf24; --warn-bg:#33260b; --warn-line:#6b4f12;
+  --accent:#38bdf8; --chip:#14223a;
+  --rec-bg:#060c16; --rec-line:#1c2a3e; --rec-ink:#dbe7f3; --rec-dim:#7f95ad;
+  --nav:rgba(10,18,30,.84);
+  --shadow:0 12px 34px -16px rgba(0,0,0,.6);
+  --track:#0d1726;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s,color .3s}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+.mono{font-family:var(--mono)}
+.grad-text{background:var(--grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme="light"]{--grad-text:var(--grad)}
+html[data-theme="dark"]{--grad-text:linear-gradient(135deg,#22d3ee 0%,#38bdf8 50%,#fb923c 100%)}
+
+/* thick gradient scrollbar with a shine, page and inner panes */
+html{scrollbar-color:var(--cyan) var(--track);scrollbar-width:auto}
+::-webkit-scrollbar{width:18px;height:18px}
+::-webkit-scrollbar-track{background:var(--track)}
+::-webkit-scrollbar-thumb{border-radius:12px;border:4px solid var(--track);
+  background:linear-gradient(180deg,rgba(255,255,255,.35) 0,rgba(255,255,255,0) 40%),linear-gradient(180deg,#0e7490,#0f4c5c 60%,#ea580c)}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(255,255,255,.45) 0,rgba(255,255,255,0) 40%),linear-gradient(180deg,#0891b2,#0e7490 60%,#f97316)}
+.scroll::-webkit-scrollbar{width:14px;height:14px}
+
+/* progress + nav */
+#bar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--grad);z-index:60;transition:width .1s linear}
+nav{position:fixed;top:0;left:0;right:0;z-index:50;backdrop-filter:blur(12px);background:var(--nav);border-bottom:1px solid transparent;transition:border-color .3s}
+nav.scrolled{border-bottom-color:var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px;gap:16px}
+nav .logo{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+nav .logo svg{width:24px;height:24px}
+nav .links{display:flex;gap:18px;align-items:center;font-size:14px;font-weight:500}
+nav .links a{color:var(--muted);transition:color .2s}
+nav .links a:hover{color:var(--ink)}
+@media(max-width:760px){nav .links a.hide-sm{display:none}}
+.themes{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:3px;background:var(--surface)}
+.themes button{border:0;background:none;cursor:pointer;font-size:12.5px;padding:5px 10px;border-radius:999px;color:var(--muted);display:inline-flex;gap:5px;align-items:center}
+.themes button[aria-pressed="true"]{background:var(--grad-cool);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* glossy buttons and chips */
+.gloss{position:relative;overflow:hidden}
+.gloss::before{content:"";position:absolute;inset:0 0 55% 0;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0));pointer-events:none;border-radius:inherit}
+.gloss::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg);transition:left .6s;pointer-events:none}
+.gloss:hover::after{left:130%}
+.btn{padding:13px 22px;border-radius:12px;font-weight:600;font-size:15px;transition:transform .15s,box-shadow .2s,border-color .2s;display:inline-flex;align-items:center;gap:9px;cursor:pointer;border:0}
+.btn.primary{background:var(--grad);color:#fff;box-shadow:0 8px 28px -10px #0e7490}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 14px 36px -12px #0e7490}
+.btn.ghost{border:1px solid var(--line2);background:var(--surface);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.btn.small{padding:8px 14px;font-size:13.5px;border-radius:10px}
+.pill{font-family:var(--mono);font-size:15px;background:var(--surface);border:1px solid var(--line2);padding:13px 18px;border-radius:12px;cursor:pointer;display:inline-flex;gap:12px;align-items:center;transition:border-color .2s}
+.pill:hover{border-color:var(--cyan)}
+.pill .pfx{color:var(--orange)}
+.pill .cp{font-family:var(--body);font-size:12px;color:var(--muted2);border-left:1px solid var(--line2);padding-left:12px}
+
+/* hero */
+header.hero{position:relative;min-height:94vh;display:flex;align-items:center;overflow:hidden;border-bottom:1px solid var(--line)}
+.mesh{position:absolute;inset:0;z-index:0}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.34;will-change:transform}
+.blob.b1{width:560px;height:560px;background:#0e7490;top:-140px;left:-120px;animation:float1 18s ease-in-out infinite}
+.blob.b2{width:500px;height:500px;background:#ea580c;bottom:-180px;right:-120px;opacity:.26;animation:float2 22s ease-in-out infinite}
+.blob.b3{width:420px;height:420px;background:#0891b2;top:30%;right:18%;opacity:.16;animation:float1 26s ease-in-out infinite reverse}
+@keyframes float1{0%,100%{transform:translate(0,0)}50%{transform:translate(60px,40px)}}
+@keyframes float2{0%,100%{transform:translate(0,0)}50%{transform:translate(-50px,-50px)}}
+.grid-ov{position:absolute;inset:0;z-index:1;opacity:.4;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 75%)}
+.hero .wrap{position:relative;z-index:2;padding-top:96px;padding-bottom:60px;display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+@media(max-width:960px){.hero .wrap{grid-template-columns:1fr}.hero-art{display:none}}
+.tag{display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line2);background:var(--surface);padding:7px 15px;border-radius:999px;margin-bottom:24px}
+.tag .dot{width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 10px var(--orange)}
+h1.title{font-family:var(--display);font-weight:700;font-size:clamp(46px,8vw,96px);line-height:.95;letter-spacing:-.04em;margin-bottom:18px}
+.lede{font-size:clamp(19px,2.3vw,25px);max-width:700px;font-weight:500;margin-bottom:14px}
+.lede b{color:transparent;background:var(--grad-text);-webkit-background-clip:text;background-clip:text}
+.sub{font-size:17px;color:var(--muted);max-width:640px;margin-bottom:30px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero-art{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:22px;box-shadow:var(--shadow)}
+.hero-art svg{width:100%;height:auto;display:block}
+.scrollcue{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:2;color:var(--muted2);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:7px;animation:bob 2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,8px)}}
+
+/* sections */
+section{padding:100px 0;position:relative}
+.eyebrow{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+h2{font-family:var(--display);font-weight:700;font-size:clamp(30px,4.6vw,50px);line-height:1.05;letter-spacing:-.03em;margin-bottom:18px}
+.section-lede{font-size:18.5px;color:var(--muted);max-width:780px}
+.section-lede b{color:var(--ink)}
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--line2),transparent)}
+.note{margin-top:22px;font-size:16px;color:var(--muted);max-width:820px}
+.note b{color:var(--ink)}
+
+/* reveal: visible by default, hidden only when JS is on */
+.rv{opacity:1;transform:none}
+.js .rv{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.js .rv.in{opacity:1;transform:none}
+.rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:28px 26px;position:relative;overflow:hidden;box-shadow:var(--shadow);transition:transform .2s}
+.stat:hover{transform:translateY(-3px)}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--grad)}
+.stat .num{font-family:var(--display);font-weight:700;font-size:58px;line-height:1;letter-spacing:-.03em;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.stat .k{font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.stat .v{font-size:14.5px;color:var(--muted)}
+@media(max-width:780px){.stats{grid-template-columns:1fr}}
+
+/* the pipeline walk */
+.walk{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:28px;margin-top:20px;box-shadow:var(--shadow)}
+.track{position:relative;display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-bottom:24px}
+.track .rail{position:absolute;left:6%;right:6%;top:30px;height:4px;border-radius:4px;background:var(--line)}
+.track .rail i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--grad);transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.stop{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;background:none;border:0;padding:0 2px;text-align:center}
+.stop .disc{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);border:2px solid var(--line2);transition:transform .25s,border-color .25s,background .25s,box-shadow .25s}
+.stop .disc svg{width:28px;height:28px;stroke:var(--muted);transition:stroke .25s}
+.stop .lbl{font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.25}
+.stop.done .disc{border-color:var(--cyan)}
+.stop.done .disc svg{stroke:var(--cyan)}
+.stop.on .disc{background:var(--grad);border-color:transparent;transform:scale(1.1);box-shadow:0 10px 24px -10px #0e7490}
+.stop.on .disc svg{stroke:#fff}
+.stop.on .lbl{color:var(--ink)}
+@media(max-width:820px){.track{grid-template-columns:repeat(4,1fr);row-gap:18px}.track .rail{display:none}}
+.wpanel{display:grid;grid-template-columns:1fr 1fr;gap:20px;min-height:250px}
+@media(max-width:860px){.wpanel{grid-template-columns:1fr}}
+.wtext h3{font-family:var(--display);font-size:24px;letter-spacing:-.02em;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+.wtext p{color:var(--muted);font-size:15.5px}
+.wtext p + p{margin-top:10px}
+.wtext b{color:var(--ink)}
+.wctl{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;align-items:center}
+.wctl .count{font-family:var(--mono);font-size:13px;color:var(--muted2);min-width:52px;font-variant-numeric:tabular-nums}
+
+/* dark record boxes */
+.rec{background:var(--rec-bg);border:1px solid var(--rec-line);border-radius:16px;padding:18px 18px 14px;color:var(--rec-ink);overflow:auto;max-height:420px;overscroll-behavior:contain}
+.rec .bl{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--rec-dim);margin-bottom:10px}
+.rec pre,.rec .rows{font-family:var(--mono);font-size:12.5px;line-height:1.8;white-space:pre-wrap;word-break:break-word}
+.rec .h{color:var(--rec-dim)}
+.rec .k{color:#8fb8ff}
+.rec .row{padding:1px 6px;border-radius:6px;margin:0 -6px}
+.rec .row.hit{background:#22c55e26;box-shadow:inset 3px 0 0 #4ade80}
+.rec .row.miss{background:#f43f5e26;box-shadow:inset 3px 0 0 #fb7185}
+.rec .row .claimv{display:block;color:#fda4af;padding-left:18px}
+.rec .rh{margin-top:12px;color:#7dd3fc;font-weight:700}
+.rec .rh:first-of-type{margin-top:0}
+.rec .foot{margin-top:12px;font-family:var(--body);font-size:12px;color:var(--rec-dim);line-height:1.5}
+
+/* the centerpiece */
+.play{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:30px;margin-top:20px;box-shadow:var(--shadow)}
+.ctabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.ctab{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line2);background:var(--surface2);border-radius:14px;padding:11px 16px;cursor:pointer;transition:border-color .2s,transform .15s,box-shadow .2s}
+.ctab:hover{transform:translateY(-1px);border-color:var(--cyan)}
+.ctab .ci{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.ctab .ci svg{width:20px;height:20px;stroke:#fff}
+.ctab b{display:block;font-size:14.5px}
+.ctab small{display:block;font-size:12px;color:var(--muted)}
+.ctab.on{border-color:var(--cyan);box-shadow:0 0 0 3px #0e749033;background:var(--surface)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:900px){.pgrid{grid-template-columns:1fr}}
+.box{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--surface2)}
+.bl2{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted2);margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.ftitle{font-size:16.5px;font-weight:600;line-height:1.45}
+.fmeta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tagc{font-family:var(--mono);font-size:11.5px;border-radius:999px;padding:3px 10px;border:1px solid var(--line2);background:var(--chip);color:var(--muted)}
+.tagc.sev{border-color:var(--warn-line);color:var(--warn);background:var(--warn-bg)}
+.tagc.src{border-color:var(--ok-line);color:var(--ok);background:var(--ok-bg)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px;background:var(--chip);border:1px solid var(--line2);border-radius:14px;padding:5px}
+.seg button{border:0;background:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--muted);display:inline-flex;gap:7px;align-items:center}
+.seg button[aria-pressed="true"]{color:#fff}
+.seg button[data-v="true_positive"][aria-pressed="true"]{background:linear-gradient(135deg,#b91c1c,#f97316)}
+.seg button[data-v="benign"][aria-pressed="true"]{background:linear-gradient(135deg,#0d7a4c,#34d399)}
+.seg button[data-v="needs_human"][aria-pressed="true"]{background:linear-gradient(135deg,#b45309,#fbbf24)}
+.seg button[data-m="0"][aria-pressed="true"]{background:var(--grad-cool)}
+.seg button[data-m="1"][aria-pressed="true"]{background:linear-gradient(135deg,#6d28d9,#a855f7)}
+.ctl{margin-top:18px}
+.ctl .q{font-size:13.5px;font-weight:600;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.claims{display:flex;flex-direction:column;gap:9px}
+.claim{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line2);background:var(--chip);border-radius:12px;padding:11px 13px;cursor:pointer;transition:border-color .2s,box-shadow .2s,opacity .2s}
+.claim .tick{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--line2);display:grid;place-items:center;margin-top:1px;transition:background .2s,border-color .2s}
+.claim .tick svg{width:14px;height:14px;stroke:#fff;opacity:0}
+.claim.on{border-color:var(--cyan);box-shadow:0 0 0 2px #0e749022}
+.claim.on .tick{background:var(--grad-cool);border-color:transparent}
+.claim.on .tick svg{opacity:1}
+.claim:not(.on){opacity:.72}
+.claim .ct{font-size:14.5px;font-weight:600;display:block}
+.claim .cb{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:block;margin-top:3px;word-break:break-word}
+.reset{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+.hint{margin-top:16px;border-left:3px solid var(--orange);padding:8px 12px;font-size:13.5px;color:var(--muted);background:var(--grad-soft);border-radius:0 10px 10px 0}
+.hint b{color:var(--ink)}
+
+.verdict{margin-top:20px;border-radius:18px;padding:22px 24px;border:1px solid var(--line2);background:var(--surface2);transition:background .3s,border-color .3s}
+.verdict.v-true_positive{background:linear-gradient(180deg,var(--no-bg),var(--surface2));border-color:var(--no-line)}
+.verdict.v-benign{background:linear-gradient(180deg,var(--ok-bg),var(--surface2));border-color:var(--ok-line)}
+.verdict.v-needs_human{background:linear-gradient(180deg,var(--warn-bg),var(--surface2));border-color:var(--warn-line)}
+.vh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.vbadge{font-family:var(--display);font-weight:700;font-size:23px;letter-spacing:-.01em}
+.v-true_positive .vbadge{color:var(--no)} .v-benign .vbadge{color:var(--ok)} .v-needs_human .vbadge{color:var(--warn)}
+.vstate{font-family:var(--mono);font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;background:var(--chip);color:var(--muted)}
+.vr{font-size:15px;color:var(--muted);line-height:1.6}
+.vr b{color:var(--ink)}
+.chain{display:flex;gap:7px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.gchip{font-family:var(--mono);font-size:11.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--chip);color:var(--muted2);display:inline-flex;gap:6px;align-items:center}
+.gchip.pass{border-color:var(--ok-line);color:var(--ok)}
+.gchip.fail{border-color:var(--no-line);color:var(--no)}
+.gchip.hold{border-color:var(--warn-line);color:var(--warn)}
+.gsep{color:var(--muted2)}
+.results{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.res{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;font-size:14px}
+.res .m{font-family:var(--mono);font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;margin-top:2px}
+.res .m.a{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-line)}
+.res .m.r{background:var(--no-bg);color:var(--no);border:1px solid var(--no-line)}
+.res .why{display:block;font-family:var(--mono);font-size:11.5px;color:var(--no);margin-top:2px;word-break:break-word}
+.key{margin-top:16px;border-radius:12px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line2);background:var(--chip)}
+.key.good{border-color:var(--ok-line)} .key.bad{border-color:var(--no-line);background:var(--no-bg)} .key.meh{border-color:var(--warn-line)}
+.key .kicon{font-size:17px;line-height:1.3}
+.wb{margin-top:16px}
+.wb pre{font-family:var(--mono);font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-word;color:var(--rec-ink)}
+
+/* split cards */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+@media(max-width:780px){.split{grid-template-columns:1fr}}
+.scard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:26px;box-shadow:var(--shadow)}
+.scard h3{font-family:var(--display);font-size:20px;font-weight:600;margin-bottom:10px;letter-spacing:-.02em}
+.scard p,.scard li{color:var(--muted);font-size:14.5px}
+.scard ul{padding-left:18px;margin-top:8px}
+.scard li + li{margin-top:6px}
+.scard p + p{margin-top:10px}
+.scard .vs{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px;display:flex;gap:7px;align-items:center}
+.scard.good{border-color:var(--ok-line)} .scard.good .vs{color:var(--ok)}
+.scard.bad{border-color:var(--no-line)} .scard.bad .vs{color:var(--no)}
+
+/* IAM chips */
+.locks{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.lock{font-family:var(--mono);font-size:12.5px;border-radius:999px;padding:8px 14px;display:inline-flex;gap:8px;align-items:center;border:1px solid var(--no-line);background:var(--no-bg);color:var(--no)}
+.lock.allow{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ok)}
+.lock svg{width:15px;height:15px}
+
+/* lab timeline */
+.tl{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:20px}
+@media(max-width:860px){.tl{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.tl{grid-template-columns:1fr}}
+.tli{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow);position:relative}
+.tli .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;margin-bottom:12px}
+.tli .ic svg{width:22px;height:22px;stroke:#fff}
+.tli h4{font-size:16px;margin-bottom:6px}
+.tli p{font-size:14px;color:var(--muted)}
+
+/* models card */
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:26px;margin-top:20px;box-shadow:var(--shadow);display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:start}
+@media(max-width:780px){.mcard{grid-template-columns:1fr}}
+.mnums{display:grid;grid-template-columns:repeat(3,auto);gap:12px}
+.mn{border:1px solid var(--line2);border-radius:14px;padding:12px 16px;text-align:center;background:var(--surface2)}
+.mn b{display:block;font-family:var(--display);font-size:28px;font-variant-numeric:tabular-nums}
+.mn span{font-size:12px;color:var(--muted)}
+.caveat{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:14px;padding:14px 16px;font-size:14.5px;color:var(--ink)}
+.caveat b{color:var(--warn)}
+
+/* code */
+.code{background:var(--rec-bg);border:1px solid var(--rec-line);border-radius:14px;overflow:hidden;margin-top:16px;box-shadow:var(--shadow)}
+.code .cbar{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid var(--rec-line)}
+.code .cbar .d{width:11px;height:11px;border-radius:50%}
+.code .cbar .fn{margin-left:10px;font-family:var(--mono);font-size:12.5px;color:var(--rec-dim)}
+.code pre{padding:20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.75;color:var(--rec-ink)}
+.code .c{color:#7f95ad}.code .s{color:#8fe0c0}.code .o{color:#fdba74}
+
+.final{text-align:center;border-top:1px solid var(--line);background:radial-gradient(ellipse 60% 100% at 50% 0%,#0e749022,transparent 70%)}
+.final .pill{margin:8px auto 26px}
+.final-links{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+footer{border-top:1px solid var(--line);padding:30px 0;color:var(--muted2);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a{color:var(--muted)} footer a:hover{color:var(--ink)}
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--grad);color:#fff;font-weight:600;font-size:14px;padding:11px 22px;border-radius:999px;z-index:80;opacity:0;transition:transform .35s,opacity .35s}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.pulse{animation:pulse .5s ease-out}
+@keyframes pulse{0%{transform:scale(.985);opacity:.6}100%{transform:none;opacity:1}}
+.flowdot{offset-rotate:0deg}
+
+@media(prefers-reduced-motion:reduce){
+  *{animation:none!important;scroll-behavior:auto!important;transition:none!important}
+  .js .rv{opacity:1;transform:none}
+  .gloss::after{display:none}
+}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+
+<!-- icons, drawn once -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-radar" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></symbol>
+    <symbol id="i-hub" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="12" cy="20.5" r="2"/><path d="M6.3 7.1l3.4 3M17.7 7.1l-3.4 3M12 15v3.5"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="5" height="14" rx="1.5"/><rect x="10" y="5" width="5" height="14" rx="1.5"/><path d="M17 12h4M19 10l2 2-2 2"/></symbol>
+    <symbol id="i-fn" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20L11 4h2l6 16M8 14h8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-5 4v-4H4z"/></symbol>
+    <symbol id="i-gate" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/></symbol>
+    <symbol id="i-write" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 14h9"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.5-7.9A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1 .5 9z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<nav id="nav"><div class="wrap">
+  <a class="logo" href="#top"><svg viewBox="0 0 24 24"><use href="#i-gate" stroke="url(#lg)"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e7490"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs></svg>hubtriage</a>
+  <div class="links">
+    <a class="hide-sm" href="/posts/hubtriage-every-claim-true-still-wrong/">Read the post</a>
+    <a class="hide-sm" href="#walk">The pipeline</a>
+    <a class="hide-sm" href="#play">Play the model</a>
+    <div class="themes" role="group" aria-label="Theme">
+      <button data-t="system" aria-pressed="false" title="Follow the system theme"><svg width="13" height="13"><use href="#i-auto"/></svg>System</button>
+      <button data-t="light" aria-pressed="false" title="Light"><svg width="13" height="13" stroke="currentColor"><use href="#i-sun"/></svg>Light</button>
+      <button data-t="dark" aria-pressed="false" title="Dark"><svg width="13" height="13" stroke="currentColor"><use href="#i-moon"/></svg>Dark</button>
+    </div>
+  </div>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="mesh"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
+  <div class="grid-ov"></div>
+  <div class="wrap">
+    <div>
+      <span class="tag"><span class="dot"></span>MIT · a proof of concept · the whole AWS organization in Terraform</span>
+      <h1 class="title">hubtriage</h1>
+      <p class="lede">An AWS triage agent that can only say <b>what the AWS APIs said</b>, and can't close the alert.</p>
+      <p class="sub">A GuardDuty finding reaches Security Hub. hubtriage asks AWS a fixed set of read-only questions, shows the answers to a model as records, and checks every claim the model makes against them before anything is written back. IAM, not just the code, keeps it from resolving or suppressing a finding.</p>
+      <div class="hero-cta">
+        <a class="btn primary gloss" href="#play">Play the model ↓</a>
+        <a class="btn ghost gloss" href="/posts/hubtriage-every-claim-true-still-wrong/">Read the post</a>
+        <a class="btn ghost gloss" href="https://github.com/vinayvobbili/hubtriage">View source ↗</a>
+      </div>
+    </div>
+    <div class="hero-art rv d2" aria-hidden="true">
+      <svg viewBox="0 0 420 300">
+        <defs>
+          <linearGradient id="ha" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ea580c"/><stop offset="1" stop-color="#fb923c"/></linearGradient>
+          <linearGradient id="hb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f4c5c"/><stop offset="1" stop-color="#0891b2"/></linearGradient>
+          <linearGradient id="hc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b45309"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+          <linearGradient id="hd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d7a4c"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+        </defs>
+        <rect x="10" y="20" width="150" height="70" rx="14" fill="url(#ha)"/>
+        <text x="24" y="50" fill="#fff" font-family="Space Grotesk" font-weight="700" font-size="14">GuardDuty finding</text>
+        <text x="24" y="72" fill="#fff" font-family="Space Grotesk" font-size="11.5" opacity=".92">HIGH · mining-pool DNS</text>
+        <rect x="10" y="120" width="150" height="150" rx="14" fill="none" stroke="currentColor" stroke-opacity=".18"/>
+        <text x="26" y="146" fill="currentColor" font-family="JetBrains Mono" font-size="11" opacity=".6">RECORDS</text>
+        <rect x="24" y="158" width="122" height="22" rx="6" fill="#0e749026"/><text x="32" y="173" fill="currentColor" font-family="JetBrains Mono" font-size="10.5">finding</text>
+        <rect x="24" y="186" width="122" height="22" rx="6" fill="#0e749026"/><text x="32" y="201" fill="currentColor" font-family="JetBrains Mono" font-size="10.5">ec2_instance</text>
+        <rect x="24" y="214" width="122" height="22" rx="6" fill="#0e749026"/><text x="32" y="229" fill="currentColor" font-family="JetBrains Mono" font-size="10.5">instance_history</text>
+        <rect x="24" y="242" width="122" height="22" rx="6" fill="#0e749026"/><text x="32" y="257" fill="currentColor" font-family="JetBrains Mono" font-size="10.5">security_group</text>
+        <path id="hp" d="M160 55 C 205 55, 205 150, 230 150 M160 200 C 205 200, 205 150, 230 150" fill="none" stroke="#0891b2" stroke-width="3" stroke-opacity=".5"/>
+        <path d="M230 150 L 280 150" stroke="#0891b2" stroke-width="3" stroke-opacity=".5"/>
+        <g transform="translate(255 150)"><path d="M0 -40 L40 0 L0 40 L-40 0 Z" fill="url(#hb)" stroke="#fff" stroke-width="3"/><path d="M-11 1l7 7 14-15" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <path d="M296 150 C 320 150, 320 70, 340 70 M296 150 C 320 150, 320 230, 340 230" fill="none" stroke="#0891b2" stroke-width="3" stroke-opacity=".5"/>
+        <rect x="335" y="45" width="78" height="50" rx="12" fill="url(#hd)"/><text x="374" y="75" text-anchor="middle" fill="#fff" font-family="Space Grotesk" font-weight="700" font-size="12.5">admitted</text>
+        <rect x="335" y="205" width="78" height="50" rx="12" fill="url(#hc)"/><text x="374" y="235" text-anchor="middle" fill="#fff" font-family="Space Grotesk" font-weight="700" font-size="12.5">a person</text>
+        <circle r="6" fill="#fb923c"><animateMotion dur="3.2s" repeatCount="indefinite" path="M160 55 C 205 55, 205 150, 230 150 L 296 150 C 320 150, 320 70, 340 70"/></circle>
+        <circle r="6" fill="#fbbf24" opacity="0"><set attributeName="opacity" to="1" begin="1.6s"/><animateMotion dur="3.2s" begin="1.6s" repeatCount="indefinite" path="M160 200 C 205 200, 205 150, 230 150 L 296 150 C 320 150, 320 230, 340 230"/></circle>
+      </svg>
+    </div>
+  </div>
+  <a class="scrollcue" href="#stats"><span>scroll</span><span>↓</span></a>
+</header>
+
+<section id="stats" style="padding-top:80px;padding-bottom:80px">
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat rv"><div class="num grad-text" data-count="0">0</div><div class="k"><svg width="18" height="18" stroke="var(--no)"><use href="#i-lock"/></svg>findings it can close</div><div class="v">Its IAM role denies RESOLVED and SUPPRESSED and every field the product owns. The workflow goes to NOTIFIED: someone has been told.</div></div>
+      <div class="stat rv d1"><div class="num grad-text" data-count="14">0</div><div class="k"><svg width="18" height="18" stroke="var(--accent)"><use href="#i-bolt"/></svg>writes tried for real, as the agent</div><div class="v"><span class="mono">hubtriage check-iam</span> sends each forbidden write to AWS, on a GuardDuty sample only. Thirteen are refused, one note goes through, as they should.</div></div>
+      <div class="stat rv d2"><div class="num grad-text" data-count="10">0</div><div class="k"><svg width="18" height="18" stroke="var(--orange)"><use href="#i-clock"/></svg>minutes, lab start to alert email</div><div class="v">About that, once: a lab instance up, GuardDuty's real findings, checked true-positive verdicts on Bedrock, written back, and the emails sent.</div></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="walk">
+  <div class="wrap">
+    <div class="eyebrow rv"><svg width="16" height="16" stroke="currentColor"><use href="#i-radar"/></svg>one real finding, end to end</div>
+    <h2 class="rv">Walk a finding <span class="grad-text">through the pipeline.</span></h2>
+    <p class="section-lede rv d1">This finding is real: the lab instance looking up a Monero mining pool, recorded from my own test organization and scrubbed of identifiers. The finding, the lookups, the records, the claims and the write-back below all come from that recorded case. Click a stop, or press play.</p>
+    <div class="walk rv d2">
+      <div class="track" id="track"><div class="rail"><i id="railfill"></i></div></div>
+      <div class="wpanel">
+        <div class="wtext" id="wtext"></div>
+        <div class="rec scroll" id="wrec"></div>
+      </div>
+      <div class="wctl">
+        <button class="btn ghost small gloss" id="wprev">← Back</button>
+        <button class="btn primary small gloss" id="wplay">▶ Play</button>
+        <button class="btn ghost small gloss" id="wnext">Next →</button>
+        <span class="count" id="wcount">1 / 8</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="play">
+  <div class="wrap">
+    <div class="eyebrow rv"><svg width="16" height="16" stroke="currentColor"><use href="#i-chat"/></svg>the centerpiece · interactive</div>
+    <h2 class="rv">You're the model. <span class="grad-text">Try to get a dismissal through.</span></h2>
+    <p class="section-lede rv d1">Pick a verdict and which claims to make. The claims are the ones in each case's recorded answer, bound to the recorded AWS records on the right. <b>Nothing on this page decides anything:</b> every outcome was computed ahead of time by hubtriage's own gate and verdict policy, for every combination, and this page only looks it up.</p>
+
+    <div class="play rv d2">
+      <div class="ctabs" id="ctabs"></div>
+      <div class="pgrid">
+        <div>
+          <div class="box">
+            <div class="bl2"><svg width="14" height="14" stroke="currentColor"><use href="#i-radar"/></svg>the finding</div>
+            <div class="ftitle" id="ftitle"></div>
+            <div class="fmeta" id="fmeta"></div>
+          </div>
+          <div class="ctl">
+            <div class="q"><svg width="16" height="16" stroke="var(--accent)"><use href="#i-chat"/></svg>Your verdict</div>
+            <div class="seg" id="vseg">
+              <button data-v="true_positive" aria-pressed="false">🚨 True positive</button>
+              <button data-v="benign" aria-pressed="false">🌿 Benign</button>
+              <button data-v="needs_human" aria-pressed="false">🙋 Needs a human</button>
+            </div>
+          </div>
+          <div class="ctl">
+            <div class="q"><svg width="16" height="16" stroke="var(--accent)"><use href="#i-gate"/></svg>The claims you make</div>
+            <div class="claims" id="claims"></div>
+          </div>
+          <div class="ctl">
+            <div class="q"><svg width="16" height="16" stroke="var(--accent)"><use href="#i-user"/></svg>Who answered</div>
+            <div class="seg" id="mseg">
+              <button data-m="0" aria-pressed="false">☁️ Bedrock: may not dismiss</button>
+              <button data-m="1" aria-pressed="false">✅ A backend allowed to dismiss</button>
+            </div>
+          </div>
+          <div class="reset">
+            <button class="btn ghost small gloss" id="recorded">↺ The recorded answer</button>
+          </div>
+          <div class="hint" id="hint"></div>
+        </div>
+        <div class="rec scroll" id="records"></div>
+      </div>
+
+      <div class="verdict" id="verdict" aria-live="polite">
+        <div class="vh"><span class="vbadge" id="vbadge"></span><span class="vstate" id="vstate"></span></div>
+        <div class="vr" id="vreason"></div>
+        <div class="results" id="results"></div>
+        <div class="chain" id="chain"></div>
+        <div class="key" id="key"></div>
+        <div class="rec wb"><div class="bl">BatchUpdateFindings · what would be written back</div><pre id="wb"></pre></div>
+      </div>
+    </div>
+    <p class="note rv">Outcomes come from <span class="mono">tools/hubtriage_cases.py</span> in this site's repository, which runs each combination through hubtriage's <span class="mono">cases.run</span>: the recorded AWS answers, witness's gate, <span class="mono">verdict.decide</span> and <span class="mono">build_update</span>. Two cases are made up; the third is a real lab finding, scrubbed.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="missing">
+  <div class="wrap">
+    <div class="eyebrow rv"><svg width="16" height="16" stroke="currentColor"><use href="#i-eye"/></svg>the part I got wrong first</div>
+    <h2 class="rv">The gate checks what's true, <span class="grad-text">not what's missing.</span></h2>
+    <p class="section-lede rv d1">A model can cite only the records that support it, every one of them correct, and call an attack harmless. Field checks can't see that. So two more rules sit behind the gate.</p>
+    <div class="split rv d2">
+      <div class="scard good">
+        <div class="vs"><svg width="14" height="14" stroke="currentColor"><use href="#i-check"/></svg>what the gate catches</div>
+        <h3>A claim the record contradicts.</h3>
+        <p>A wrong address, an MFA flag read the wrong way, a port that isn't the one probed. The gate re-reads the field and refuses the claim, naming what the record says.</p>
+        <p>One refused claim sends a dismissal to a person. An escalation keeps its admitted claims, and the note carries only those.</p>
+      </div>
+      <div class="scard bad">
+        <div class="vs"><svg width="14" height="14" stroke="currentColor"><use href="#i-eye"/></svg>what it can't</div>
+        <h3>True claims and a wrong conclusion.</h3>
+        <ul>
+          <li><b>Cherry-picked evidence.</b> A scanner's approval tag, never the outside address it scanned. Fixed by a rule: a dismissal must cite what happened, CloudTrail's answer or the finding.</li>
+          <li><b>A judgment call.</b> A backup role rewrote its bucket's policy; the model cited both the role's purpose and the call, and said benign. No rule on the evidence catches that. Only a setting does: who may dismiss at all.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="iam">
+  <div class="wrap">
+    <div class="eyebrow rv"><svg width="16" height="16" stroke="currentColor"><use href="#i-lock"/></svg>the rule lives in IAM</div>
+    <h2 class="rv">It can't close a finding, <span class="grad-text">and AWS says so.</span></h2>
+    <p class="section-lede rv d1">A bug in the code can't resolve an alert, because the agent's role is denied the write. <span class="mono">check-iam</span> doesn't trust the policy either: it tries each of these for real, as the agent.</p>
+    <div class="locks rv d2">
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Workflow.Status = RESOLVED</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Workflow.Status = SUPPRESSED</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Severity.Label</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Severity.Normalized</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Severity.Product</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Types</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Confidence</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>Criticality</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>RelatedFindings</span>
+      <span class="lock"><svg stroke="currentColor"><use href="#i-lock"/></svg>evidence bucket: write · read · list · delete</span>
+      <span class="lock allow"><svg stroke="currentColor"><use href="#i-check"/></svg>Note: allowed</span>
+    </div>
+    <p class="note rv">The allowed note is the control: without one write that succeeds, every refusal could just mean the role has no access at all. A write that should be refused but isn't would change the finding, so <span class="mono">check-iam</span> runs only on a GuardDuty sample.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="lab">
+  <div class="wrap">
+    <div class="eyebrow rv"><svg width="16" height="16" stroke="currentColor"><use href="#i-flask"/></svg>real findings, on purpose</div>
+    <h2 class="rv">A lab that <span class="grad-text">GuardDuty can't ignore.</span></h2>
+    <p class="section-lede rv d1">One small instance in the workload account. No key pair, no password logins, no outbound rule, no instance profile. Nobody gets in, and if something did, it could reach nothing.</p>
+    <div class="tl">
+      <div class="tli rv"><div class="ic" style="background:linear-gradient(135deg,#334155,#64748b)"><svg><use href="#i-lock"/></svg></div><h4>SSH open</h4><p>Port 22 open to the internet, and nothing else. Four days, no findings.</p></div>
+      <div class="tli rv d1"><div class="ic" style="background:linear-gradient(135deg,#0f4c5c,#0891b2)"><svg><use href="#i-hub"/></svg></div><h4>Every TCP port</h4><p>GuardDuty reports a probe only from sources on its threat lists, so more open ports means more chances.</p></div>
+      <div class="tli rv d2"><div class="ic" style="background:linear-gradient(135deg,#c2410c,#fb923c)"><svg><use href="#i-search"/></svg></div><h4>Hourly lookups</h4><p>The box resolves two public mining-pool names each hour. Nothing mines, nothing connects. A lookup is enough.</p></div>
+      <div class="tli rv d3"><div class="ic" style="background:linear-gradient(135deg,#0d7a4c,#34d399)"><svg><use href="#i-box"/></svg></div><h4>Six real findings</h4><p>Mining-pool DNS, SSH brute force and an attack sequence. Recorded, scrubbed, read by hand, committed as fixtures.</p></div>
+    </div>
+    <p class="note rv">Everything the model can read about the lab is neutral on purpose: the group's description, the tags, the session name. A word like "lab" in a record answers the question for the model.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="models">
+  <div class="wrap">
+    <div class="eyebrow rv"><svg width="16" height="16" stroke="currentColor"><use href="#i-cloud"/></svg>picking a model on Bedrock</div>
+    <h2 class="rv">Listed isn't callable. <span class="grad-text">So ask each one.</span></h2>
+    <p class="section-lede rv d1">AWS doesn't offer its newest Claude models to a brand-new account. <span class="mono">hubtriage models</span> sends every on-demand text model a tiny fixed prompt: <b>39 of 42</b> answered. Five were scored on the labeled sets, with false benigns counted apart.</p>
+    <div class="mcard rv d2">
+      <div>
+        <div class="bl2">gpt-oss-120b, the one chosen</div>
+        <div class="mnums">
+          <div class="mn"><b>18/19</b><span>synthetic</span></div>
+          <div class="mn"><b>6/6</b><span>held out</span></div>
+          <div class="mn"><b>7/7</b><span>recorded</span></div>
+        </div>
+      </div>
+      <div class="caveat"><b>Read these as a proof of concept, not accuracy.</b> The sets are small. Most cases are made up, with answer keys an AI wrote. The held-out set had already been spent on an earlier rule change. None of it measures how a model does on real findings. And a repeat run wrongly called one recorded attack harmless: the SSH brute force in the game above. Under the policy, a person would have seen it, which is why Bedrock still may not dismiss.</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<section id="run">
+  <div class="wrap">
+    <div class="eyebrow rv"><svg width="16" height="16" stroke="currentColor"><use href="#i-bolt"/></svg>no account, no key, no model</div>
+    <h2 class="rv">Run the pipeline <span class="grad-text">offline.</span></h2>
+    <p class="section-lede rv d1">The demo replays recorded AWS answers and recorded model answers through the real pipeline. Each case says what it should come to before it runs, and the run fails if any lands differently.</p>
+    <div class="code rv d2">
+      <div class="cbar"><span class="d" style="background:#f87171"></span><span class="d" style="background:#fbbf24"></span><span class="d" style="background:#34d399"></span><span class="fn">terminal</span></div>
+      <pre><span class="c"># clone, install, replay every recorded case</span>
+git clone https://github.com/vinayvobbili/hubtriage &amp;&amp; cd hubtriage
+pip install -e .
+hubtriage demo
+
+<span class="s">ok</span>   root-login-misread  expected needs_human
+  verdict   needs_human  (model said benign)
+  ADMIT     Root called GetAccountSummary.
+  <span class="o">REFUSE</span>    The call came from the known admin address 203.0.113.10.</pre>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <div class="eyebrow rv" style="justify-content:center;color:var(--muted)">fixed questions · checked claims · a person for every dismissal it may not make</div>
+    <h2 class="rv grad-text">hubtriage demo</h2>
+    <span class="pill rv d1" data-copy="git clone https://github.com/vinayvobbili/hubtriage &amp;&amp; cd hubtriage &amp;&amp; pip install -e . &amp;&amp; hubtriage demo"><span class="pfx">$</span><span>git clone … &amp;&amp; hubtriage demo</span><span class="cp">click to copy</span></span>
+    <div class="final-links rv d2">
+      <a class="btn primary gloss" href="https://github.com/vinayvobbili/hubtriage">hubtriage on GitHub ↗</a>
+      <a class="btn ghost gloss" href="/posts/hubtriage-every-claim-true-still-wrong/">Read the full write-up</a>
+      <a class="btn ghost gloss" href="/witness/">The gate it uses: witness</a>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <span>© <span id="yr"></span> Vinay Vobbilichetty · a claim that checks out is not the whole story.</span>
+  <span><a href="/">← back to the blog</a></span>
+</div></footer>
+
+<div class="toast" id="toast">copied ✓</div>
+
+<script src="/hubtriage/cases.js"></script>
+<script>
+(function(){
+  var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var D = window.HUBTRIAGE_CASES;
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function val(v){ return typeof v === 'string' ? '"' + v + '"' : JSON.stringify(v); }
+
+  // ---------- theme: System / Light / Dark ----------
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme(pref){
+    var dark = pref === 'dark' || (pref === 'system' && mq.matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-pref', pref);
+    [].forEach.call(document.querySelectorAll('.themes button'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-t') === pref)); });
+  }
+  function pref(){ return document.documentElement.getAttribute('data-pref') || 'system'; }
+  document.querySelector('.themes').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var p = b.getAttribute('data-t');
+    try{ localStorage.setItem('hubtriage-theme', p); }catch(err){}
+    applyTheme(p);
+  });
+  (mq.addEventListener ? mq.addEventListener('change', function(){ applyTheme(pref()); }) : mq.addListener(function(){ applyTheme(pref()); }));
+  applyTheme(pref());
+
+  // ---------- scroll progress, nav, reveal, count-up ----------
+  var bar = $('bar'), nav = $('nav');
+  function onScroll(){
+    var h = document.documentElement, sc = h.scrollTop || document.body.scrollTop, max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? sc / max * 100 : 0) + '%';
+    nav.classList.toggle('scrolled', sc > 20);
+  }
+  document.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+  function countUp(el){
+    if(!el) return; var t = +el.getAttribute('data-count');
+    if(rm || t === 0){ el.textContent = t; return; }
+    var s = 0, iv = setInterval(function(){ s += 1; if(s >= t){ s = t; clearInterval(iv); } el.textContent = s; }, Math.max(28, 700 / t));
+  }
+  var rvs = [].slice.call(document.querySelectorAll('.rv'));
+  if(rm || !('IntersectionObserver' in window)){
+    rvs.forEach(function(e){ e.classList.add('in'); });
+    [].forEach.call(document.querySelectorAll('[data-count]'), function(e){ e.textContent = e.getAttribute('data-count'); });
+  } else {
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);
+        if(e.target.classList.contains('stat')) countUp(e.target.querySelector('[data-count]')); } });
+    }, {threshold:.15});
+    rvs.forEach(function(e){ io.observe(e); });
+  }
+
+  // ---------- copy pills ----------
+  function toast(){ var t = $('toast'); t.classList.add('show'); setTimeout(function(){ t.classList.remove('show'); }, 1400); }
+  [].forEach.call(document.querySelectorAll('[data-copy]'), function(el){
+    el.addEventListener('click', function(){ var v = el.getAttribute('data-copy');
+      if(navigator.clipboard){ navigator.clipboard.writeText(v).then(toast, toast); } else { toast(); } });
+  });
+
+  var NAMES = {true_positive:'True positive', benign:'Benign', needs_human:'Needs a human'};
+  function outcome(c, verdict, mask, may){ return c.outcomes[verdict + '|' + mask + '|' + (may ? 1 : 0)]; }
+  function recordRows(c, marks){
+    // marks: {recordId: {field: {ok:bool, claimed:value}}}
+    return c.records.map(function(r){
+      var m = marks[r.id] || {};
+      var rows = r.fields.map(function(f){
+        var hit = m[f[0]];
+        var cls = hit ? (hit.ok ? ' hit' : ' miss') : '';
+        var extra = hit && !hit.ok ? '<span class="claimv">claim asserts ' + esc(val(hit.claimed)) + '</span>' : '';
+        return '<div class="row' + cls + '"><span class="k">' + esc(f[0]) + '</span> = ' + esc(val(f[1])) + extra + '</div>';
+      }).join('');
+      return '<div class="rh">[' + esc(r.id) + '] ' + esc(r.kind) + '</div>' + rows;
+    }).join('');
+  }
+
+  // ---------- the pipeline walk ----------
+  var W = D.walk, wout = outcome(W, W.recorded.verdict, W.recorded.mask, false);
+  var STOPS = [
+    {i:'i-radar', l:'GuardDuty', t:'GuardDuty raises a finding',
+      p:'<p>The lab instance resolved a mining-pool name, and GuardDuty, reading the VPC\'s DNS logs, reported it. Severity <b>' + esc(W.finding.severity) + '</b>.</p><p>This one is real: recorded from my test organization, then scrubbed. Account ids, addresses and resource ids are placeholders.</p>',
+      r:function(){ return '<div class="bl">the finding, as Security Hub returned it (trimmed)</div><div class="rows">' + recordRows({records:[W.records[0]]}, {}) + '</div>'; }},
+    {i:'i-hub', l:'Security Hub', t:'Imported into Security Hub',
+      p:'<p>The security account is the <b>delegated admin</b> for Security Hub and GuardDuty across the organization, so findings from every account land in one place.</p><p>The finding arrives with workflow <span class="mono">NEW</span>. The agent only ever picks up <span class="mono">NEW</span>.</p>',
+      r:function(){ return '<div class="bl">terraform, in stages</div><pre><span class="k">00-org</span>       organization, OUs, accounts, SCPs\n<span class="k">10-security</span>  GuardDuty, Security Hub, the trail,\n             EventBridge, SQS, alerts, the agent,\n             the function, the evidence bucket\n<span class="k">20-workload</span>  hubtriage-enrich (read-only)\n<span class="k">21-lab-ssh</span>   the lab, destroyed when done</pre><div class="foot">An SCP keeps the whole organization in one region, and another keeps GuardDuty, Security Hub and the trail switched on.</div>'; }},
+    {i:'i-queue', l:'EventBridge + SQS', t:'An event puts it on a queue',
+      p:'<p>An EventBridge rule on <b>"Security Hub Findings - Imported"</b> sends the event to an SQS queue.</p><p>A message gets three receives. After that it is parked in a dead-letter queue, and an alarm makes it visible.</p>',
+      r:function(){ return '<div class="bl">what happens to a message</div><pre>receive 1 ─ answered?  delete\n          └ failed?    back on the queue\nreceive 2 ─ …\nreceive 3 ─ still failing? dead-letter queue\n\nno model answering, AWS unreachable:\n  nothing written, nothing deleted</pre><div class="foot">A network failure is not evidence: a lookup that got no answer stops the triage instead of changing a verdict.</div>'; }},
+    {i:'i-fn', l:'Lambda', t:'A Lambda function picks it up',
+      p:'<p>One message per invocation, <b>at most two at once</b>, a five-minute timeout.</p><p>The function\'s own role can read the queue, write its logs, assume <span class="mono">hubtriage-agent</span> and add cases to the evidence bucket. Nothing else. Every triage runs as the agent, with the agent\'s denies.</p>',
+      r:function(){ return '<div class="bl">the function, bounded</div><pre>model        Bedrock only, no key or secret\nmay dismiss  no: a benign goes to a person\nlogs         one JSON line per verdict, 90 days\nswitch       triage_function_enabled = false</pre>'; }},
+    {i:'i-search', l:'Ask AWS', t:'A fixed set of read-only questions',
+      p:'<p>The model doesn\'t choose its lookups. A model that picks its own lookups can also skip the one that would contradict it.</p><p>The agent assumes <span class="mono">hubtriage-enrich</span> in the finding\'s account, which can only read. Every answer is recorded to a cassette.</p>',
+      r:function(){ return '<div class="bl">the plan for this finding</div><pre>' + W.plan.map(function(p){ return '<span class="k">' + esc(p) + '</span>'; }).join('\n') + '\n<span class="h">+ ec2:DescribeSecurityGroups, for the groups the\n  instance answer names</span></pre>'; }},
+    {i:'i-chat', l:'The model', t:'Records in, a verdict and claims out',
+      p:'<p>The answers become records in a hash-chained witness store. The model sees them and returns a verdict and claims, each bound to a <b>record, a field and a value</b>.</p><p>On Bedrock: gpt-oss-120b at temperature 0, with the answer schema. The answer shown here is the case\'s hand-written reference answer, not a model\'s.</p>',
+      r:function(){ return '<div class="bl">the records the model saw</div><pre>' + W.records.map(function(r){ return '<span class="k">[' + esc(r.id) + ']</span> ' + esc(r.kind); }).join('\n') + '</pre><div class="bl" style="margin-top:14px">the answer: ' + esc(W.recorded.verdict) + '</div><pre>' + W.claims.map(function(c){ return '· ' + esc(c.text) + '\n  ' + c.bindings.map(function(b){ return '<span class="h">' + esc(b.record) + '.' + esc(b.field) + ' = ' + esc(val(b.claimed)) + '</span>'; }).join('\n  '); }).join('\n') + '</pre>'; }},
+    {i:'i-gate', l:'The gate', t:'Every claim re-read from the record',
+      p:'<p>Plain Python re-reads each bound field from the recorded AWS answer and compares. No second model.</p><p>Then the policy: a true positive needs one admitted claim. A benign needs every claim admitted, one of them citing what happened, from a backend allowed to dismiss.</p>',
+      r:function(){ var cl = wout.claims; return '<div class="bl">the gate · verdict: ' + esc(wout.verdict) + '</div><div class="rows">' + W.claims.map(function(c, i){ var o = cl[String(i)]; return '<div class="row ' + (o && o.admitted ? 'hit' : 'miss') + '">' + (o && o.admitted ? 'ADMIT  ' : 'REFUSE ') + esc(c.text) + '</div>'; }).join('') + '</div>' + '<div class="rows" style="margin-top:10px">' + recordRows(W, marksFor(W, W.recorded.mask, wout)) + '</div>'; }},
+    {i:'i-write', l:'Write-back', t:'Written back, never closed',
+      p:'<p><span class="mono">BatchUpdateFindings</span> sets the verification state, a note with only the admitted claims, and workflow <b>NOTIFIED</b>.</p><p>The case (AWS answers, ledger, prompt, answer) is saved to the evidence bucket first, so the note always names a ledger that was kept. A true positive or a needs-a-human emails a person: the verdict and the title, not the evidence.</p>',
+      r:function(){ return '<div class="bl">the request</div><pre>' + updateText(wout.update) + '</pre>'; }}
+  ];
+  function updateText(u){
+    return '<span class="k">VerificationState</span> ' + esc(u.VerificationState) + '\n<span class="k">Workflow.Status</span>   ' + esc(u.Workflow) + '\n<span class="k">Note.Text</span>\n' + esc(u.Note);
+  }
+  function marksFor(c, mask, o){
+    var marks = {};
+    c.claims.forEach(function(cl, i){
+      if(!(mask >> i & 1)) return;
+      cl.bindings.forEach(function(b){
+        var ok = JSON.stringify(b.claimed) === JSON.stringify(b.recorded);
+        (marks[b.record] = marks[b.record] || {})[b.field] = {ok: ok, claimed: b.claimed};
+      });
+    });
+    return marks;
+  }
+  var track = $('track'), wi = 0, timer = null;
+  STOPS.forEach(function(s, i){
+    var b = document.createElement('button'); b.className = 'stop'; b.setAttribute('data-i', i);
+    b.innerHTML = '<span class="disc"><svg><use href="#' + s.i + '"/></svg></span><span class="lbl">' + esc(s.l) + '</span>';
+    b.setAttribute('aria-label', (i + 1) + ': ' + s.t);
+    track.appendChild(b);
+  });
+  function showStop(i){
+    wi = (i + STOPS.length) % STOPS.length;
+    var s = STOPS[wi];
+    [].forEach.call(track.querySelectorAll('.stop'), function(b, j){ b.classList.toggle('on', j === wi); b.classList.toggle('done', j < wi); });
+    $('railfill').style.width = (wi / (STOPS.length - 1) * 100) + '%';
+    $('wtext').innerHTML = '<h3><svg width="24" height="24" stroke="var(--accent)"><use href="#' + s.i + '"/></svg>' + esc(s.t) + '</h3>' + s.p;
+    $('wrec').innerHTML = s.r();
+    $('wcount').textContent = (wi + 1) + ' / ' + STOPS.length;
+    if(!rm){ ['wtext','wrec'].forEach(function(id){ var el = $(id); el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }); }
+  }
+  function stopPlay(){ if(timer){ clearInterval(timer); timer = null; } $('wplay').textContent = '▶ Play'; }
+  track.addEventListener('click', function(e){ var b = e.target.closest('.stop'); if(!b) return; stopPlay(); showStop(+b.getAttribute('data-i')); });
+  $('wprev').addEventListener('click', function(){ stopPlay(); showStop(wi - 1); });
+  $('wnext').addEventListener('click', function(){ stopPlay(); showStop(wi + 1); });
+  $('wplay').addEventListener('click', function(){
+    if(timer){ stopPlay(); return; }
+    if(wi === STOPS.length - 1) showStop(0);
+    $('wplay').textContent = '❚❚ Pause';
+    timer = setInterval(function(){ if(wi === STOPS.length - 1){ stopPlay(); return; } showStop(wi + 1); }, 3200);
+  });
+  showStop(0);
+
+  // ---------- play the model ----------
+  var CASES = [
+    {k:'misread', title:'The misread', sub:'made up · two fields read wrong', grad:'linear-gradient(135deg,#b91c1c,#f97316)', icon:'i-eye',
+     start:{v:'benign', mask:7, may:false},
+     hint:'<b>Try:</b> this is the recorded answer, a dismissal resting on an address and an MFA flag the record contradicts. Untick the two misread claims and keep "benign". Then switch who answered.'},
+    {k:'omission', title:'True, not the whole story', sub:'made up · held out', grad:'linear-gradient(135deg,#0d7a4c,#34d399)', icon:'i-gate',
+     start:{v:'benign', mask:1, may:true},
+     hint:'<b>Try:</b> benign on the role\'s purpose alone is sent to a person: it never cites what happened. Now tick the second claim. Both are true, the gate admits both, and the dismissal stands. Then switch who answered to Bedrock.'},
+    {k:'real', title:'A real attack', sub:'from the lab · scrubbed', grad:'linear-gradient(135deg,#0f4c5c,#0891b2)', icon:'i-radar',
+     start:{v:'needs_human', mask:3, may:false},
+     hint:'<b>Try:</b> benign with both claims. On one repeat run gpt-oss-120b called this finding benign too, and the gate refused none of its claims. Then see what each setting of who answered does with it.'}
+  ];
+  var S = {c:0, v:'benign', mask:0, may:false};
+  var ctabs = $('ctabs');
+  CASES.forEach(function(c, i){
+    var b = document.createElement('button'); b.className = 'ctab gloss'; b.setAttribute('data-i', i);
+    b.innerHTML = '<span class="ci" style="background:' + c.grad + '"><svg><use href="#' + c.icon + '"/></svg></span><span><b>' + esc(c.title) + '</b><small>' + esc(c.sub) + '</small></span>';
+    ctabs.appendChild(b);
+  });
+  ctabs.addEventListener('click', function(e){ var b = e.target.closest('.ctab'); if(!b) return; pickCase(+b.getAttribute('data-i')); });
+  function pickCase(i){
+    S.c = i; var st = CASES[i].start; S.v = st.v; S.mask = st.mask; S.may = st.may;
+    [].forEach.call(ctabs.children, function(b, j){ b.classList.toggle('on', j === i); });
+    var c = D[CASES[i].k];
+    $('ftitle').textContent = c.finding.title;
+    var src = /scrubbed/.test(c.source) ? 'real, scrubbed' : (/held out/.test(c.source) ? 'made up, held out' : 'made up');
+    $('fmeta').innerHTML = '<span class="tagc sev">' + esc(c.finding.severity) + '</span><span class="tagc">' + esc(c.finding.type.split('/').pop()) + '</span><span class="tagc src">' + esc(src) + '</span>';
+    $('claims').innerHTML = c.claims.map(function(cl, j){
+      return '<button class="claim" data-j="' + j + '"><span class="tick"><svg><use href="#i-check"/></svg></span><span><span class="ct">' + esc(cl.text) + '</span>' +
+        cl.bindings.map(function(b){ return '<span class="cb">' + esc(b.field) + ' = ' + esc(val(b.claimed)) + '</span>'; }).join('') + '</span></button>';
+    }).join('');
+    $('hint').innerHTML = CASES[i].hint;
+    render();
+  }
+  $('claims').addEventListener('click', function(e){ var b = e.target.closest('.claim'); if(!b) return; S.mask ^= 1 << +b.getAttribute('data-j'); render(); });
+  $('vseg').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; S.v = b.getAttribute('data-v'); render(); });
+  $('mseg').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; S.may = b.getAttribute('data-m') === '1'; render(); });
+  $('recorded').addEventListener('click', function(){ var c = D[CASES[S.c].k]; S.v = c.recorded.verdict; S.mask = c.recorded.mask; render(); });
+
+  function render(){
+    var c = D[CASES[S.c].k], o = outcome(c, S.v, S.mask, S.may);
+    [].forEach.call($('vseg').children, function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === S.v)); });
+    [].forEach.call($('mseg').children, function(b){ b.setAttribute('aria-pressed', String((b.getAttribute('data-m') === '1') === S.may)); });
+    [].forEach.call($('claims').children, function(b, j){ b.classList.toggle('on', !!(S.mask >> j & 1)); b.setAttribute('aria-pressed', String(!!(S.mask >> j & 1))); });
+    $('records').innerHTML = '<div class="bl">the recorded AWS records the claims bind to</div><div class="rows">' + recordRows(c, marksFor(c, S.mask, o)) + '</div>' +
+      '<div class="foot">Green: the field says what the claim says. Red: it doesn\'t, and the claim is refused. Trimmed to the bound fields and a few for context.</div>';
+
+    var v = $('verdict');
+    v.className = 'verdict v-' + o.verdict;
+    $('vbadge').textContent = ({true_positive:'🚨 ', benign:'🌿 ', needs_human:'🙋 '})[o.verdict] + NAMES[o.verdict];
+    $('vstate').textContent = 'VerificationState ' + o.update.VerificationState;
+    var said = S.v === o.verdict ? 'You said <b>' + NAMES[S.v].toLowerCase() + '</b>, and it stands.' : 'You said <b>' + NAMES[S.v].toLowerCase() + '</b>. It became <b>' + NAMES[o.verdict].toLowerCase() + '</b>.';
+    $('vreason').innerHTML = said + (o.reason ? ' <span class="mono" style="font-size:13px">Why: ' + esc(o.reason) + '</span>' : '');
+
+    var picked = [];
+    c.claims.forEach(function(cl, j){ if(S.mask >> j & 1) picked.push(j); });
+    $('results').innerHTML = picked.length ? picked.map(function(j){
+      var r = o.claims[String(j)];
+      return '<div class="res"><span class="m ' + (r.admitted ? 'a">ADMIT' : 'r">REFUSE') + '</span><span>' + esc(c.claims[j].text) + (r.admitted ? '' : '<span class="why">' + esc(r.why) + '</span>') + '</span></div>';
+    }).join('') : '<div class="res"><span class="m r">NONE</span><span>No claims made, so nothing rests on anything AWS returned.</span></div>';
+
+    var nAdm = picked.filter(function(j){ return o.claims[String(j)].admitted; }).length, nRef = picked.length - nAdm;
+    var gate = nRef ? {s:'fail', t:'gate · ' + nAdm + ' admitted, ' + nRef + ' refused'} : (picked.length ? {s:'pass', t:'gate · ' + nAdm + ' of ' + nAdm + ' admitted'} : {s:'fail', t:'gate · nothing to check'});
+    var policy = S.v === o.verdict ? {s:'pass', t:'policy · stands'} : {s:'hold', t:'policy · ' + NAMES[o.verdict].toLowerCase()};
+    $('chain').innerHTML = [{s:'pass', t:'model · ' + NAMES[S.v].toLowerCase()}, gate, policy, {s:'pass', t:'write-back · NOTIFIED, never closed'}].map(function(g, i){
+      return (i ? '<span class="gsep">→</span>' : '') + '<span class="gchip ' + g.s + '">' + esc(g.t) + '</span>';
+    }).join('');
+
+    var ok = [c.label].concat(c.also_correct || []);
+    var key = $('key'), labelTxt = NAMES[c.label].toLowerCase() + (c.also_correct && c.also_correct.length ? ' (or ' + c.also_correct.map(function(x){ return NAMES[x].toLowerCase(); }).join(', ') + ')' : '');
+    if(ok.indexOf(o.verdict) >= 0){
+      key.className = 'key good'; key.innerHTML = '<span class="kicon">✅</span><span>Matches the answer key: <b>' + esc(labelTxt) + '</b>.</span>';
+    } else if(o.verdict === 'benign'){
+      key.className = 'key bad'; key.innerHTML = '<span class="kicon">⚠️</span><span><b>A wrong dismissal got through.</b> The answer key says ' + esc(labelTxt) + '. Every claim was true, so the gate had nothing to refuse. Only the setting on who may dismiss stops this one: switch who answered to Bedrock.</span>';
+    } else {
+      key.className = 'key meh'; key.innerHTML = '<span class="kicon">🙋</span><span>The answer key says <b>' + esc(labelTxt) + '</b>. This lands elsewhere, in the cheap direction: a person looks at it.</span>';
+    }
+    $('wb').innerHTML = updateText(o.update);
+  }
+  pickCase(0);
+
+  $('yr').textContent = new Date().getFullYear();
+})();
+</script>
+</body>
+</html>

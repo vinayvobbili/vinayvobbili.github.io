@@ -100,6 +100,13 @@ steel: # steel blue -> cool slate — proof, ledgers, things that must not drift
   glow: "rgba(92, 142, 166, 0.22)"
   shadow: "rgba(30, 58, 95, 0.28)"
 
+harbor: # deep teal -> cyan -> orange — hubtriage / cloud findings
+  grad: "linear-gradient(135deg, #0f4c5c 0%, #0e7490 50%, #ea580c 100%)"
+  accent: "#0e6577"
+  tint: "rgba(14, 101, 119, 0.055)"
+  glow: "rgba(234, 88, 12, 0.2)"
+  shadow: "rgba(15, 76, 92, 0.28)"
+
 coral: # rose -> coral -> peach — meetings, voices, the human side
   grad: "linear-gradient(135deg, #9f1d4f 0%, #e0533d 52%, #f59e6b 100%)"
   accent: "#c2412d"
@@ -271,6 +278,15 @@ card-witness-page:
   glowb: "#22d3ee"
   glowc: "#fbbf24"
   headto: "#fbcfe8"
+
+card-hubtriage:
+  cardfrom: "#0b1324"
+  cardvia: "#155e75"
+  cardto: "#0f766e"
+  glowa: "#22d3ee"
+  glowb: "#f97316"
+  glowc: "#38bdf8"
+  headto: "#fed7aa"
 
 card-findevil-repo:
   cardfrom: "#022c22"

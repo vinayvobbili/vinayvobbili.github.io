@@ -31,7 +31,9 @@
   post: /posts/slidecast-narrated-videos-from-a-script/
 - name: hubtriage
   summary: Triages AWS Security Hub findings with an LLM that can only say what the AWS APIs said.
+  site: https://vinayvobbili.github.io/hubtriage/
   repo: https://github.com/vinayvobbili/hubtriage
+  post: /posts/hubtriage-every-claim-true-still-wrong/
 - name: posturekit
   summary: Ingests large, messy data-security exports into DuckDB and scores them for risk, as a model-agnostic DSPM kernel.
   repo: https://github.com/vinayvobbili/posturekit

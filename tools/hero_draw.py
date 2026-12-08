@@ -392,6 +392,31 @@ def witness_page(ctx) -> str:
     return "".join(o)
 
 
+# --------------------------------------------------------------------------- hubtriage
+
+def hubtriage_gate(ctx) -> str:
+    """hubtriage: both claims of a wrong dismissal pass the gate; policy sends it to a person, IAM keeps the close."""
+    o = [header_panel(0, 10, 300, 140, "orange", "GuardDuty finding", "warn", size=18)]
+    o += [T(18, 82, "A nightly backup role", 16, INK, maxw=270), T(18, 104, "replaced its bucket's policy", 16, INK, maxw=270),
+          T(18, 134, "The model says: benign", 14, MUTED, 400, maxw=270)]
+    o += [header_panel(0, 170, 300, 150, "indigo", "Its claims, each bound", "link", size=18)]
+    o += [chip(16, 228, 268, 32, "Role copies the bucket nightly", "#dcfce7", GREEN, "#166534", 14),
+          chip(16, 272, 268, 32, "It called PutBucketPolicy", "#dcfce7", GREEN, "#166534", 14)]
+    o += [arrow("M302 80 C 340 80, 340 150, 372 160"), arrow("M302 245 C 340 245, 340 180, 372 170")]
+    o += [T(440, 70, "The gate", 18, W, anchor="middle", maxw=150), T(440, 90, "re-reads each field", 13.5, W, 400, "middle", maxw=170),
+          diamond(440, 165, 62, "teal", "search"), chip(372, 246, 136, 30, "2 of 2 true", "#dcfce7", GREEN, "#166534", 14)]
+    o += [arrow("M504 165 L 584 165", "amber", 4, op=.9)]
+    o += [header_panel(600, 10, 500, 150, "amber", "Benign, from Bedrock", "user", size=19)]
+    o += [T(618, 84, "Every claim is true, and the call is", 16, INK, maxw=460),
+          T(618, 106, "still wrong. A person decides.", 16, INK, maxw=460),
+          T(618, 136, "Who may dismiss is a policy, not a score", 14, MUTED, 400, maxw=460)]
+    o += [header_panel(600, 170, 500, 150, "red", "The agent can't close it", "lock", size=19)]
+    o += [T(618, 244, "IAM denies RESOLVED and SUPPRESSED", 16, INK, maxw=460),
+          T(618, 266, "and every field GuardDuty owns.", 16, INK, maxw=460),
+          T(618, 296, "Workflow goes to NOTIFIED", 14, MUTED, 400, maxw=460)]
+    return "".join(o)
+
+
 # --------------------------------------------------------------------------- find-evil repository card
 
 def _mini(x, y, w, h, grad, ico, title, sub) -> str:

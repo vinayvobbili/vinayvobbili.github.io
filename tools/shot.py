@@ -30,8 +30,12 @@ OUTDIR = os.path.join(os.path.dirname(__file__), "..", ".preview")
 
 
 def main(argv):
+    full = "--full" in argv  # the whole page, top to bottom, not just the first screen
+    screens = "--screens" in argv  # and the whole page a screen at a time (shot_<name>_<scheme>_p1.png...), to read
+    argv = [a for a in argv if a not in ("--full", "--screens")]
+    full = full or screens
     if len(argv) < 2:
-        sys.exit("usage: shot.py <base_url> <path> [path ...]")
+        sys.exit("usage: shot.py [--full] [--screens] <base_url> <path> [path ...]")
     base, paths = argv[0], argv[1:]
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -56,7 +60,16 @@ def main(argv):
                     "' | SpaceGrotesk-loaded=' + document.fonts.check('700 16px \"Space Grotesk\"')",
                 )
                 out = os.path.join(OUTDIR, f"shot_{name}_{scheme}.png")
-                pg.screenshot(path=out)
+                if full:  # bring every lazy image in before the picture is taken
+                    pg.evaluate("document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager')")
+                    pg.wait_for_load_state("networkidle")
+                pg.screenshot(path=out, full_page=full)
+                if screens:
+                    tall = pg.evaluate("document.documentElement.scrollHeight")
+                    for n in range(-(-tall // 1300)):
+                        pg.screenshot(path=out.replace(".png", f"_p{n + 1}.png"),
+                                      clip={"x": 0, "y": n * 1300, "width": 1280, "height": min(1300, tall - n * 1300)},
+                                      full_page=True)
                 flags = f"  !! {bad}" if bad else ""
                 print(f"[{scheme}] {path}: h1 {info}{flags} -> {out}")
                 ctx.close()
