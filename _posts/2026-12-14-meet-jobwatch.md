@@ -70,11 +70,11 @@ have Python? `pipx install jobwatch` works too.
 A page opens in your browser and walks you through four short steps: about you
 and your resume, the jobs you want, the companies to watch, and (optionally) fit
 scores and job-alert emails. Then press **Check for new jobs**. These steps are
-checked against **jobwatch 0.14.0**, the release on PyPI as I write this.
+checked against **jobwatch 0.16.0**.
 
 ![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: pick your companies, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
 ![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: pick your companies, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
-_The new first-run welcome, with Pip. On main now, coming in the next release; 0.14.0 opens straight on the four steps._
+_The first-run welcome, with Pip._
 
 Prefer to stay in Claude? In Claude Code, run
 `/plugin marketplace add vinayvobbili/jobwatch`, then
@@ -101,15 +101,49 @@ From there, the loop is short:
    confirmed facts, an ATS keyword check and, when you ask, a cover letter.
 3. **Apply.** On the company's own site. A
    [Chrome extension](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi)
-   can fill the form from your details and earlier answers for you to review.
-   You press Submit.
+   can fill the form from your details and earlier answers for you to review
+   (more [below](#-filling-a-form)). You press Submit.
 4. **Track.** Every stage, the next step, follow-up drafts for the ones gone
    quiet, a prep sheet for each interview, and pay compared side by side when
    offers come in.
 
-## ✨ What's new
+## 📝 Filling a form
 
-The newest work is on `main` and comes in the next release. Here's what it adds:
+The extension does the typing and leaves the judgment to you.
+
+- **Suggestions are marked.** Ask for drafts and each one goes into the form
+  tagged "jobwatch suggested: check", with Looks right and Undo, and the fact
+  behind it on hover where there is one. It never writes over what you typed or
+  picked. Drafting without a click is a setting you turn on (with a model on your
+  own computer, it suggests without asking).
+- **Pay waits for your click.** Some sites save a box the moment it changes, so a
+  pay answer reaches the page only when you press **Put in form**. You can make
+  self-identification answers wait too. The pay figure it proposes comes from
+  plain rules on the posted range and your own target, with no model call, and
+  your floor is never put on the page.
+- **Your edits carry forward.** What the form held when you pressed Submit is
+  kept. A short answer can be filled again when a later question reads close
+  enough. An essay is never pasted into another application: it is shown to you
+  to start from, and can support a new draft. This is reuse of your own saved
+  answers, not a model learning your style.
+- **What you sent, kept.** Each application keeps the resume, cover letter and
+  answers that went with it. **You asked** shows the pay you named, when the
+  answer was a clear yearly dollar figure or range.
+- **A shorter panel.** One line says what was filled, what to check and what
+  needs you, and a **Next** line names your next step.
+
+It also reads what a form says about AI. A question with words aimed at an AI is
+left for you. "Don't use AI" gets no help, "use your own words" gets only cues
+from your stories and resume, and a page that forbids AI gets no drafted essay or
+cover letter. A line aimed at AI in a job posting is left out of drafts and shown
+to you.
+
+These need the extension that matches this release. The Chrome Web Store reviews
+each version, so check the version it offers: 0.13.0 has none of the above.
+
+## ✨ Also new
+
+Since the last post about jobwatch:
 
 - ⚡ **Quick triage.** Today's jobs one at a time, large, decided from the
   keyboard: Q queues, S skips, U takes the last call back. Each card has what a
@@ -125,8 +159,7 @@ The newest work is on `main` and comes in the next release. Here's what it adds:
   jobwatch works, and a row that shows which of the four steps you're on.
 - 💵 **LinkedIn pay and posted date are kept.** A LinkedIn job read in your
   browser keeps the pay and the "posted 3 days ago" its page shows, instead of
-  saying "pay unknown". This needs extension 0.14.3, which isn't in the Chrome
-  Web Store yet.
+  saying "pay unknown" (extension 0.14.3 or newer).
 - 🚫 **Must-haves you'd answer No to are flagged.** A posting that requires what
   your own settings say you don't have (an active clearance, a degree above yours,
   more years of a skill than you have) shows that line on its card and leaves
@@ -135,25 +168,26 @@ The newest work is on `main` and comes in the next release. Here's what it adds:
 
 ![Quick triage on made-up data: one job shown large, with pay, where, fit and gaps, people you know and must-haves, keyboard keys Q, S and U beside it, and Pip saying "6 to sort. Q queues, S skips!"](/assets/img/posts/meet-jobwatch-triage-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
 ![Quick triage on made-up data: one job shown large, with pay, where, fit and gaps, people you know and must-haves, keyboard keys Q, S and U beside it, and Pip saying "6 to sort. Q queues, S skips!"](/assets/img/posts/meet-jobwatch-triage-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
-_Quick triage: one job at a time, decided from the keyboard. On main, coming in the next release._
+_Quick triage: one job at a time, decided from the keyboard._
 
 ![The Insights tab on made-up data: tiles for applications sent, heard back, reached a person, rejected unseen, still open and median days to a rejection, a "what this suggests" list, and a funnel from applied to offer](/assets/img/posts/meet-jobwatch-insights-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
 ![The Insights tab on made-up data: tiles for applications sent, heard back, reached a person, rejected unseen, still open and median days to a rejection, a "what this suggests" list, and a funnel from applied to offer](/assets/img/posts/meet-jobwatch-insights-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
-_Insights, on a made-up history of applications. On main, coming in the next release._
+_Insights, on a made-up history of applications._
 
-Already in **0.14.0**: the **Prepare** dialog, where nothing starts until you
-press a button in it, and a cover letter check that traces every claim to a line
-of your resume or stories and flags the ones that don't hold up. The browser
-extension's newer versions (one **Fill** button, password fields never read) are
-still on their way to the Chrome Web Store.
+Also there: the **Prepare** dialog, where nothing starts until you press a button
+in it, and a cover letter check that traces every claim to a line of your resume
+or stories and flags the ones that don't hold up. This release also has security
+fixes, so updating is recommended.
 
 ## 🔒 What stays on your computer
 
 Your watchlist, your applications, your notes and your resume stay on your
 computer. The exception is what you choose to send to an AI model. If you pick a
 cloud model, such as the Claude API or Antigravity, for fit scores, chat or
-drafts, it gets what that task needs: the posting and your resume, and your
-stories for drafted answers. A model running on your own machine sends nothing
+drafts, it gets what that task needs: the posting and your resume, and for
+drafted answers the form's question, your stories and up to three related earlier
+answers (never ones about pay, work authorization, self-identification, consent
+or background checks). A model running on your own machine sends nothing
 anywhere.
 
 jobwatch itself goes online to read public pages: the job boards and careers
@@ -168,6 +202,12 @@ your job-alert emails, and your own mail account for those emails. It has no usa
   isn't watched; add its jobs through job-alert emails, a link or pasted text.
 - Fit scores are an AI model's judgment, checked against your resume's text, not
   against how a recruiter will read it.
+- Drafts can be wrong. Read each one before you submit.
+- Earlier answers are matched by the words two questions share, so a differently
+  worded question can be missed.
+- The AI rules look for known English wordings. A line phrased another way can
+  slip past, so read the form yourself.
+- Forms differ. Some fields will be left for you.
 - It finds, ranks and tracks. The applying is yours.
 
 ## 📚 Read more
