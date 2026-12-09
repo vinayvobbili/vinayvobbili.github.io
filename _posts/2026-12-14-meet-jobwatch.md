@@ -65,15 +65,16 @@ jobwatch ui
 On Windows, install uv with
 `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"` (or
 `winget install astral-sh.uv`), then run the same two jobwatch commands. Already
-have Python? `pipx install jobwatch` works too.
+have Python? `pipx install jobwatch` works too. For fit scores, install with the
+scoring add-on instead: `uv tool install "jobwatch[score]"`.
 
 A page opens in your browser and walks you through four short steps: about you
 and your resume, the jobs you want, the companies to watch, and (optionally) fit
 scores and job-alert emails. Then press **Check for new jobs**. These steps are
 checked against **jobwatch 0.16.0**.
 
-![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: pick your companies, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
-![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: pick your companies, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
+![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: say what you want, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
+![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: say what you want, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
 _The first-run welcome, with Pip._
 
 Prefer to stay in Claude? In Claude Code, run
@@ -89,8 +90,8 @@ instead.
 fit first. Each card shows the pay, where the job is, the fit score with the gaps
 it found, and anyone you know at the company.
 
-![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, its gaps, and two contacts at the company](/assets/img/posts/meet-jobwatch-today-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
-![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, its gaps, and two contacts at the company](/assets/img/posts/meet-jobwatch-today-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
+![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, why it fits and its gaps](/assets/img/posts/meet-jobwatch-today-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
+![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, why it fits and its gaps](/assets/img/posts/meet-jobwatch-today-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
 _Today, on made-up demo data: every company, person and figure here is invented._
 
 From there, the loop is short:
@@ -111,14 +112,18 @@ From there, the loop is short:
 
 The extension does the typing and leaves the judgment to you.
 
+![A made-up Initech application filled by the extension: each suggested answer sits in its box under a "jobwatch suggested: check" tag, and the side panel says 6 filled, 5 suggested to check, 1 needs you, with a Next line](/assets/img/posts/meet-jobwatch-form-shot.webp){: .shadow .rounded-10 width="1600" height="1000" }
+_A made-up form and made-up details. The pay hold is off here, so the figure went in with the rest._
+
 - **Suggestions are marked.** Ask for drafts and each one goes into the form
   tagged "jobwatch suggested: check", with Looks right and Undo, and the fact
   behind it on hover where there is one. It never writes over what you typed or
   picked. Drafting without a click is a setting you turn on (with a model on your
   own computer, it suggests without asking).
-- **Pay waits for your click.** Some sites save a box the moment it changes, so a
-  pay answer reaches the page only when you press **Put in form**. You can make
-  self-identification answers wait too. The pay figure it proposes comes from
+- **Wait for my click.** Some sites save a box the moment it changes, so a pay
+  answer reaches the page only when you press **Put in form**. That setting is on
+  for pay from the start, and you can turn it on for self-identification
+  answers. The pay figure it proposes comes from
   plain rules on the posted range and your own target, with no model call, and
   your floor is never put on the page.
 - **Your edits carry forward.** What the form held when you pressed Submit is
@@ -129,8 +134,9 @@ The extension does the typing and leaves the judgment to you.
 - **What you sent, kept.** Each application keeps the resume, cover letter and
   answers that went with it. **You asked** shows the pay you named, when the
   answer was a clear yearly dollar figure or range.
-- **A shorter panel.** One line says what was filled, what to check and what
-  needs you, and a **Next** line names your next step.
+- **A slim side panel.** One line says what is filled, what to check and what
+  needs you. A **Fill N answers** button does the sure ones, and a **Next** line
+  names your next step.
 
 It also reads what a form says about AI. A question with words aimed at an AI is
 left for you. "Don't use AI" gets no help, "use your own words" gets only cues
@@ -192,9 +198,13 @@ anywhere.
 
 jobwatch itself goes online to read public pages: the job boards and careers
 sites of the companies you watch, and a company's home page for its logo. It
-follows robots.txt and never reads LinkedIn or Indeed pages. If you turn them on,
-it also reads pay pages such as Levels.fyi, public H-1B wage filings, the links in
-your job-alert emails, and your own mail account for those emails. It has no usage tracking.
+follows robots.txt, and the app itself doesn't open LinkedIn or Indeed pages
+(apart from the tracking links in Indeed's alert emails). The browser extension
+can copy a page you have open there, and a setting that is off until you turn it
+on has it read postings slowly in your own browser, with a risk note first. If you
+turn them on, jobwatch also reads pay pages such as Levels.fyi, public H-1B wage
+filings, the links in your job-alert emails, and your own mail account for those
+emails. It has no usage tracking.
 
 ## 🧱 Limits
 
