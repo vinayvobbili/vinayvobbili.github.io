@@ -20,7 +20,7 @@ site, and jobwatch keeps track of where every application stands. It runs on you
 computer, and **it never applies for you**.
 
 <div class="tldr-cards">
-<div class="tldr-card"><span class="tldr-num">2</span><span class="tldr-sub">commands once you have uv: install it, then <code>jobwatch ui</code></span></div>
+<div class="tldr-card"><span class="tldr-num">1</span><span class="tldr-sub">file to install in Claude Desktop, then say "open jobwatch" (or two commands in a terminal)</span></div>
 <div class="tldr-card"><span class="tldr-num">4</span><span class="tldr-sub">short setup steps, and you can skip any of them</span></div>
 <div class="tldr-card"><span class="tldr-num">0</span><span class="tldr-sub">applications it sends for you, by design</span></div>
 </div>
@@ -32,8 +32,8 @@ computer, and **it never applies for you**.
 - You'd rather read a short, ranked list than scroll an aggregator full of
   reposts.
 - You want to write your own applications, not have a bot send hundreds of them.
-- You use Claude: jobwatch is also an MCP server and a Claude Code plugin, so
-  Claude can run your search with you.
+- You use Claude: jobwatch is also an MCP server, a Claude Desktop extension and a
+  Claude Code plugin, so Claude can run your search with you.
 
 ## 💡 Why it exists
 
@@ -53,8 +53,14 @@ in one place.
 
 ## 🚀 Start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), which
-brings Python with it (on a Mac, `brew install uv` works too), then jobwatch:
+**No terminal.** In Claude Desktop,
+[download jobwatch.mcpb](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb),
+open it and press Install. Then say **"open jobwatch"**, and its page opens in your
+browser. The [plain-words guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md)
+walks through each click.
+
+**With a terminal.** Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
+which brings Python with it (on a Mac, `brew install uv` works too), then jobwatch:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh    # Mac or Linux
@@ -68,122 +74,107 @@ On Windows, install uv with
 have Python? `pipx install jobwatch` works too. For fit scores, install with the
 scoring add-on instead: `uv tool install "jobwatch[score]"`.
 
-A page opens in your browser and walks you through four short steps: about you
-and your resume, the jobs you want, the companies to watch, and (optionally) fit
-scores and job-alert emails. Then press **Check for new jobs**. These steps are
-checked against **jobwatch 0.16.0**.
+Either way, a page walks you through four short steps: about you and your resume,
+the jobs you want, the companies to watch, and (optionally) fit scores and
+job-alert emails. Then press **Check for new jobs**. Everything in this post is in
+**jobwatch 0.16.0**.
 
 ![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: say what you want, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
 ![jobwatch's first-run welcome: Pip the mascot says "Hi, I'm Pip! Let's set things up", a Let's start button, and a three-panel cartoon: say what you want, see what matches, you press Submit](/assets/img/posts/meet-jobwatch-welcome-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
 _The first-run welcome, with Pip._
 
-Prefer to stay in Claude? In Claude Code, run
-`/plugin marketplace add vinayvobbili/jobwatch`, then
-`/plugin install jobwatch@jobwatch`, and ask something like "watch Globex for
-product designer roles". Claude Desktop users can install the
-[jobwatch.mcpb extension](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb)
-instead.
+Prefer to stay in Claude Code? Run `/plugin marketplace add vinayvobbili/jobwatch`,
+then `/plugin install jobwatch@jobwatch`, and ask something like "watch Globex for
+product designer roles".
 
 ## ☀️ A day with jobwatch
 
 **Today** is where you start: the new roles from the companies you watch, best
-fit first. Each card shows the pay, where the job is, the fit score with the gaps
-it found, and anyone you know at the company.
+fit first. Each card shows the pay, where the job is, the fit score with why it
+fits and what's missing, and anyone you know at the company.
 
-![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, why it fits and its gaps](/assets/img/posts/meet-jobwatch-today-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
-![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, why it fits and its gaps](/assets/img/posts/meet-jobwatch-today-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
+![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, why it fits as bullets and its gaps](/assets/img/posts/meet-jobwatch-today-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
+![jobwatch's Today tab on made-up data: a Senior ML Platform Engineer role at Initech with a fit score of 82, its posted pay range, why it fits as bullets and its gaps](/assets/img/posts/meet-jobwatch-today-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
 _Today, on made-up demo data: every company, person and figure here is invented._
 
 From there, the loop is short:
 
-1. **Decide.** Queue the roles worth applying to, skip the rest.
+1. **Decide.** Queue the roles worth applying to, skip the rest. **Quick triage**
+   shows them one at a time, large: Q queues, S skips, U takes the last call back.
 2. **Prepare.** With [resume-kit](https://github.com/vinayvobbili/resume-kit)
-   installed, **Prepare** on a queued job offers a resume tailored from your
-   confirmed facts, an ATS keyword check and, when you ask, a cover letter.
-3. **Apply.** On the company's own site. A
+   installed, **Prepare** on a queued job builds a resume tailored from your
+   confirmed facts, checks it against the posting and, when you ask, drafts a
+   cover letter.
+3. **Apply.** **Apply** opens the posting on the company's own site, where the
    [Chrome extension](https://chromewebstore.google.com/detail/jobwatch-application-fill/abackmpdpfflgiaccgfkababjplgolfi)
-   can fill the form from your details and earlier answers for you to review
-   (more [below](#-filling-a-form)). You press Submit.
+   fills the form for you to check (more [below](#-filling-a-form)). You press
+   Submit, and jobwatch records the application.
 4. **Track.** Every stage, the next step, follow-up drafts for the ones gone
    quiet, a prep sheet for each interview, and pay compared side by side when
    offers come in.
-
-## 📝 Filling a form
-
-The extension does the typing and leaves the judgment to you.
-
-![A made-up Initech application filled by the extension: each suggested answer sits in its box under a "jobwatch suggested: check" tag, and the side panel says 6 filled, 5 suggested to check, 1 needs you, with a Next line](/assets/img/posts/meet-jobwatch-form-shot.webp){: .shadow .rounded-10 width="1600" height="1000" }
-_A made-up form and made-up details. The pay hold is off here, so the figure went in with the rest._
-
-- **Suggestions are marked.** Ask for drafts and each one goes into the form
-  tagged "jobwatch suggested: check", with Looks right and Undo, and the fact
-  behind it on hover where there is one. It never writes over what you typed or
-  picked. Drafting without a click is a setting you turn on (with a model on your
-  own computer, it suggests without asking).
-- **Wait for my click.** Some sites save a box the moment it changes, so a pay
-  answer reaches the page only when you press **Put in form**. That setting is on
-  for pay from the start, and you can turn it on for self-identification
-  answers. The pay figure it proposes comes from
-  plain rules on the posted range and your own target, with no model call, and
-  your floor is never put on the page.
-- **Your edits carry forward.** What the form held when you pressed Submit is
-  kept. A short answer can be filled again when a later question reads close
-  enough. An essay is never pasted into another application: it is shown to you
-  to start from, and can support a new draft. This is reuse of your own saved
-  answers, not a model learning your style.
-- **What you sent, kept.** Each application keeps the resume, cover letter and
-  answers that went with it. **You asked** shows the pay you named, when the
-  answer was a clear yearly dollar figure or range.
-- **A slim side panel.** One line says what is filled, what to check and what
-  needs you. A **Fill N answers** button does the sure ones, and a **Next** line
-  names your next step.
-
-It also reads what a form says about AI. A question with words aimed at an AI is
-left for you. "Don't use AI" gets no help, "use your own words" gets only cues
-from your stories and resume, and a page that forbids AI gets no drafted essay or
-cover letter. A line aimed at AI in a job posting is left out of drafts and shown
-to you.
-
-These need the extension that matches this release. The Chrome Web Store reviews
-each version, so check the version it offers: 0.13.0 has none of the above.
-
-## ✨ Also new
-
-Since the last post about jobwatch:
-
-- ⚡ **Quick triage.** Today's jobs one at a time, large, decided from the
-  keyboard: Q queues, S skips, U takes the last call back. Each card has what a
-  quick call needs: pay, the place and its office days, the fit and its gaps, who
-  you know there, the must-haves the posting states. Pip cheers you on. Nothing is
-  applied or sent.
-- 📊 **An Insights tab.** Your applications as numbers, trends and comparisons,
-  worked out on your computer: how many heard back or reached a person, the
-  funnel from applied to offer, replies by week or month, and a "what this
-  suggests" list. It calls something a pattern only once it holds up against
-  chance across every comparison made, so a lucky streak isn't sold as a lesson.
-- 🐣 **A livelier first run.** A welcome with Pip, a three-panel cartoon of how
-  jobwatch works, and a row that shows which of the four steps you're on.
-- 💵 **LinkedIn pay and posted date are kept.** A LinkedIn job read in your
-  browser keeps the pay and the "posted 3 days ago" its page shows, instead of
-  saying "pay unknown" (extension 0.14.3 or newer).
-- 🚫 **Must-haves you'd answer No to are flagged.** A posting that requires what
-  your own settings say you don't have (an active clearance, a degree above yours,
-  more years of a skill than you have) shows that line on its card and leaves
-  Today's picks. Nothing is hidden: **Apply anyway** keeps it.
-- 🧭 **Tabs in the order of a job hunt,** each with its own icon.
 
 ![Quick triage on made-up data: one job shown large, with pay, where, fit and gaps, people you know and must-haves, keyboard keys Q, S and U beside it, and Pip saying "6 to sort. Q queues, S skips!"](/assets/img/posts/meet-jobwatch-triage-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
 ![Quick triage on made-up data: one job shown large, with pay, where, fit and gaps, people you know and must-haves, keyboard keys Q, S and U beside it, and Pip saying "6 to sort. Q queues, S skips!"](/assets/img/posts/meet-jobwatch-triage-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
 _Quick triage: one job at a time, decided from the keyboard._
 
+## 📝 Filling a form
+
+The extension does the typing and leaves the judgment to you.
+
+![A made-up Initech application filled by the extension: answers backed by your resume carry a green "From you" tag, a drafted essay and a pay figure an orange "Check" tag, and the side panel says 6 filled, 5 suggested to check, 1 needs you, with a Next line](/assets/img/posts/meet-jobwatch-form-shot.webp){: .shadow .rounded-10 width="1600" height="1000" }
+_A made-up form and made-up details. The pay hold is off here, so the figure went in with the rest._
+
+- **One press.** **Fill this application** puts in every sure answer and the
+  job's own resume at once. A **Next** line then says what is left and names the
+  page's own button.
+- **Every suggestion is tagged.** A green **✓ From you** means a line of your
+  resume, stories or earlier answers backs it, and opens that line on your
+  jobwatch page. An orange **! Check** means nothing quoted does, like an essay.
+  Hover for **Looks right** or **Undo**. It never writes over what you typed or
+  picked.
+- **Pay waits for your click.** Some sites save a box the moment it changes, so
+  a pay answer reaches the page only when you press **Put in form**. The figure
+  comes from plain rules on the posted range and your own target, with no model
+  call, and your floor is never put on the page.
+- **What you sent, kept.** Each application keeps the resume, cover letter and
+  answers that went with it. A short answer can be filled again when a later
+  question reads close enough; an essay is only shown to you as a starting point.
+
+It also reads what a form says about AI. A question with words aimed at an AI is
+left for you. "Don't use AI" gets no help, "use your own words" gets only cues
+from your stories and resume, and a page that forbids AI gets no drafted essay or
+cover letter.
+
+The Chrome Web Store reviews each version, so check the one it offers: the tags
+and one-press fill come with extension **0.15.3**.
+
+## ✨ Also new
+
+Since the last post about jobwatch:
+
+- 🧭 **Must-haves read by the scorer.** With fit scoring on, the same AI call
+  reads a posting's travel and its knockout must-haves (managing people, years,
+  degree, clearance), and each one counts only if its quote is really in the
+  posting. A must-have you'd answer No to leaves Today's picks, with **Apply
+  anyway** on its card.
+- ✈️ **A travel limit.** Set the most travel you'll take. A stated requirement
+  above it leaves your picks; an "up to" figure is only flagged, so you can ask.
+- 📊 **An Insights tab.** Your applications as numbers, worked out on your
+  computer: who heard back or reached a person, the funnel from applied to offer,
+  and a "what this suggests" list that calls something a pattern only once it
+  holds up against chance.
+- ⏳ **Waiting to hear back.** The Interviews tab lists every application in
+  screening or interviews with no meeting set, with its next step and a follow-up date that warms as it nears.
+- 💵 **Cash first.** A private company's equity can't be sold yet, so its
+  application card leads with base plus bonus a year, the equity shown as paper.
+- 🐣 **A livelier first run**, with Pip, and Claude Desktop users never need a
+  terminal.
+
 ![The Insights tab on made-up data: tiles for applications sent, heard back, reached a person, rejected unseen, still open and median days to a rejection, a "what this suggests" list, and a funnel from applied to offer](/assets/img/posts/meet-jobwatch-insights-light-shot.webp){: .light .shadow .rounded-10 width="1600" height="1000" }
 ![The Insights tab on made-up data: tiles for applications sent, heard back, reached a person, rejected unseen, still open and median days to a rejection, a "what this suggests" list, and a funnel from applied to offer](/assets/img/posts/meet-jobwatch-insights-dark-shot.webp){: .dark .shadow .rounded-10 width="1600" height="1000" }
 _Insights, on a made-up history of applications._
 
-Also there: the **Prepare** dialog, where nothing starts until you press a button
-in it, and a cover letter check that traces every claim to a line of your resume
-or stories and flags the ones that don't hold up. This release also has security
-fixes, so updating is recommended.
+This release also has security fixes, so updating is recommended.
 
 ## 🔒 What stays on your computer
 
@@ -234,11 +225,6 @@ Two earlier posts go under the hood:
 And one more thing: **meet Pip**, the page's little bird, named for the first
 crack a hatching chick makes in its egg (it "pips"). Fitting for breaking into a
 new job, and for something you can `pip install`.
-
-```bash
-uv tool install jobwatch
-jobwatch ui
-```
 
 - **Home page:** [vinayvobbili.github.io/jobwatch](https://vinayvobbili.github.io/jobwatch/)
 - **Source:** [github.com/vinayvobbili/jobwatch](https://github.com/vinayvobbili/jobwatch) (MIT licensed)

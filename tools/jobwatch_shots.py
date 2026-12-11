@@ -53,6 +53,8 @@ def app_shots(checkout: Path, tmp: Path) -> dict[str, Path]:
                     tab = "insights" if shot == "insights" else "today"
                     page.goto(url if shot == "welcome" else f"{url}#{tab}")
                     page.wait_for_load_state("networkidle")
+                    # the page's own theme choice wins over the system scheme (a demo can carry one), so set it
+                    page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
                     if shot == "triage":
                         page.locator(".tri-open").first.click()
                         page.wait_for_selector(".tri-dialog")
