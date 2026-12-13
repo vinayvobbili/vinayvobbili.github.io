@@ -60,24 +60,34 @@ browser. The [plain-words guide](https://github.com/vinayvobbili/jobwatch/blob/m
 walks through each click.
 
 **With a terminal.** Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
-which brings Python with it, then jobwatch.
+which brings Python with it, then jobwatch:
 
-On a Mac or Linux (on a Mac, `brew install uv` works too for the first line):
+<div class="os-tabs" markdown="1">
+<input type="radio" name="os" id="os-unix" checked><label for="os-unix">Mac or Linux</label>
+<input type="radio" name="os" id="os-win"><label for="os-win">Windows</label>
+
+<div class="os-panel os-panel-unix" markdown="1">
 
 ```bash
+# on a Mac, "brew install uv" works too
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv tool install jobwatch
 jobwatch ui
 ```
 
-On Windows, in PowerShell (`winget install astral-sh.uv` works too for the first
-line):
+</div>
+
+<div class="os-panel os-panel-win" markdown="1">
 
 ```powershell
+# "winget install astral-sh.uv" works too
 powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 uv tool install jobwatch
 jobwatch ui
 ```
+
+</div>
+</div>
 
 If `uv` isn't found after the first line, open a new terminal window and carry
 on. Already have Python? `pipx install jobwatch` works too. For fit scores,

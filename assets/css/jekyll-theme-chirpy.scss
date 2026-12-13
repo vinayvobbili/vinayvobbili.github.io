@@ -885,3 +885,59 @@ article[data-toc] > header {
 .preview-img.shimmer::before {
   display: none;
 }
+
+// One code block per operating system, picked by tab. Radio buttons, so it needs no script:
+// <div class="os-tabs"> with os-unix and os-win inputs, their labels, then the two panels.
+.content .os-tabs {
+  margin: 1.25rem 0;
+
+  // The Markdown converter puts the inputs and labels in a paragraph, so no child selectors here.
+  p {
+    margin: 0;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  label {
+    display: inline-block;
+    margin: 0 0.4rem 0.6rem 0;
+    padding: 0.3rem 1rem;
+    border: 1px solid var(--main-border-color);
+    border-radius: 999px;
+    color: var(--text-muted-color);
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+
+    &:hover {
+      color: #7c3aed;
+      border-color: #7c3aed;
+    }
+  }
+
+  input:checked + label {
+    color: #fff;
+    border-color: transparent;
+    background: linear-gradient(rgb(255 255 255 / 25%), rgb(255 255 255 / 0%) 55%),
+      linear-gradient(135deg, #6d28d9, #9333ea);
+    box-shadow: 0 4px 12px -4px rgb(109 40 217 / 60%);
+  }
+
+  input:focus-visible + label {
+    outline: 2px solid #7c3aed;
+    outline-offset: 2px;
+  }
+
+  .os-panel {
+    display: none;
+  }
+
+  &:has(#os-unix:checked) .os-panel-unix,
+  &:has(#os-win:checked) .os-panel-win {
+    display: block;
+  }
+}
