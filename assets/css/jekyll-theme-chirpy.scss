@@ -879,3 +879,9 @@ article[data-toc] > header {
     }
   }
 }
+
+// The theme's loading shimmer stays on a post's preview image when the image comes from the
+// browser cache before the theme's script runs, and its sweep then washes over the card for good.
+.preview-img.shimmer::before {
+  display: none;
+}
