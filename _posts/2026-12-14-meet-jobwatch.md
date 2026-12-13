@@ -53,26 +53,35 @@ in one place.
 
 ## 🚀 Start
 
-**No terminal.** In Claude Desktop,
+**No terminal (Mac or Windows).** In Claude Desktop,
 [download jobwatch.mcpb](https://github.com/vinayvobbili/jobwatch/releases/latest/download/jobwatch.mcpb),
 open it and press Install. Then say **"open jobwatch"**, and its page opens in your
 browser. The [plain-words guide](https://github.com/vinayvobbili/jobwatch/blob/main/docs/guide/claude-desktop.md)
 walks through each click.
 
 **With a terminal.** Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
-which brings Python with it (on a Mac, `brew install uv` works too), then jobwatch:
+which brings Python with it, then jobwatch.
+
+On a Mac or Linux (on a Mac, `brew install uv` works too for the first line):
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh    # Mac or Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
 uv tool install jobwatch
 jobwatch ui
 ```
 
-On Windows, install uv with
-`powershell -c "irm https://astral.sh/uv/install.ps1 | iex"` (or
-`winget install astral-sh.uv`), then run the same two jobwatch commands. Already
-have Python? `pipx install jobwatch` works too. For fit scores, install with the
-scoring add-on instead: `uv tool install "jobwatch[score]"`.
+On Windows, in PowerShell (`winget install astral-sh.uv` works too for the first
+line):
+
+```powershell
+powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv tool install jobwatch
+jobwatch ui
+```
+
+If `uv` isn't found after the first line, open a new terminal window and carry
+on. Already have Python? `pipx install jobwatch` works too. For fit scores,
+install with the scoring add-on instead: `uv tool install "jobwatch[score]"`.
 
 Either way, a page walks you through four short steps: about you and your resume,
 the jobs you want, the companies to watch, and (optionally) fit scores and
