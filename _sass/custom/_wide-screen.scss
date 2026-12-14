@@ -1,0 +1,59 @@
+/* Wide desktop screens (1650px and up, the theme's widest breakpoint): a wider reading column with
+   slightly larger body text, and the contents panel kept at a fixed width right beside it. The theme
+   caps the page at 1250px, which leaves a large monitor mostly empty. Nothing below 1650px changes.
+   Check a change here with tools/width_check.py. */
+
+$panel-width: 17rem;
+$sidebar-width: 300px; // the theme's sidebar at this size
+
+@media (min-width: 1650px) {
+  :root {
+    --wide-page: 1500px;
+    --wide-text: 1.175rem;
+  }
+
+  #main-wrapper > .container {
+    max-width: var(--wide-page);
+
+    > .row > main {
+      flex: 0 0 calc(100% - #{$panel-width});
+      max-width: calc(100% - #{$panel-width});
+      padding-right: 1.5rem !important; // the theme's !important 4.5rem would push the panel away
+    }
+
+    > .row > #panel-wrapper {
+      flex: 0 0 $panel-width;
+      max-width: $panel-width;
+    }
+
+    > .row > #tail-wrapper {
+      flex: 0 0 calc(100% - #{$panel-width});
+      max-width: calc(100% - #{$panel-width});
+      padding-right: 1.5rem !important;
+    }
+  }
+
+  #main-wrapper main article > .content {
+    font-size: var(--wide-text);
+  }
+
+  // the parts the theme places by its own 1250px cap
+  #search-result-wrapper {
+    max-width: var(--wide-page);
+  }
+
+  #topbar-wrapper search {
+    margin-right: calc(#{$panel-width} - 200px - 0.75rem);
+  }
+
+  #back-to-top {
+    right: max(2rem, calc((100vw - #{$sidebar-width} - var(--wide-page)) / 2 + 2rem));
+  }
+}
+
+@media (min-width: 2300px) {
+  :root {
+    --wide-page: 1600px;
+    --wide-text: 1.25rem;
+  }
+}

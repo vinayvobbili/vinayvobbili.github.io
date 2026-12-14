@@ -154,7 +154,11 @@ pwa:
     # Usually its value is the `baseurl` of another website that
     # shares the same domain name as the current website.
     deny_paths:
-      # - "/example"  # URLs match `<SITE_URL>/example/*` will not be cached by the PWA
+      # Every other repository with a Pages site on this domain: the blog's service worker covers the
+      # whole domain, so it must leave these alone (assets/js/sw-project-sites.js).
+      - "/jobwatch"
+      - "/taxtrace"
+      - "/witness"
 
 paginate: 10
 

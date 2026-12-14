@@ -8,6 +8,9 @@
 {%- endif -%}
 ';
 
+/* wide desktop layout, in _sass/custom/_wide-screen.scss */
+@use 'custom/wide-screen';
+
 /* ==========================================================================
    Custom brand theme — bold blue→green gradient identity
    Brand anchors: blue #0046AD · green #00A651 · 135° blue→green workhorse
@@ -877,6 +880,16 @@ article[data-toc] > header {
     ul.yt-facade__chapters a:hover {
       transform: none;
     }
+  }
+}
+
+// The theme wraps a post's image in an inline-flex link with no width cap, which now and then
+// takes the image's full 1600px and gives the page a horizontal scroll.
+.content a.img-link {
+  max-width: 100%;
+
+  img {
+    min-width: 0;
   }
 }
 
